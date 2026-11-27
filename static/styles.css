@@ -46,7 +46,11 @@ body {
     min-width      : 0;
     caret-color: transparent;
 }
-
+body.login {
+    display: grid;
+    place-items: center;
+    min-height: 100vh;
+}
 h1 {
     font-size     : 1.6rem;
     font-weight   : bolder;
@@ -143,7 +147,7 @@ select, button {
     border        : 1px solid var(--border);
     border-radius : var(--radius);
     padding       : 0.4rem;
-    font-size     : 0.75rem;
+    font-size     : 0.5rem;
     cursor        : pointer;
 }
 
@@ -151,6 +155,29 @@ select, button {
 .filter-row button {
     flex      : 1;
     min-width : 0;
+}
+
+.form-grid{
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    align-items: end;
+}
+
+input{
+    padding: 0.55rem .17rem;
+    font: inherit;
+    color: var(--muted);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    height: 100%;
+}
+
+input:focus {
+    outline: 2px solid var(--active);
+    outline-offset: 1px;
+    border-color: var(--active);
 }
 
 button:hover,
