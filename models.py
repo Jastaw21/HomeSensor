@@ -51,3 +51,13 @@ class Log(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     timestamp: str
     message: str
+
+
+class User(SQLModel,table= True):
+    __tablename__ = "user"
+
+    id : int = Field(primary_key=True)
+    username : str = Field(unique=True)
+    hashed_password : str
+    is_active : bool
+    role : str
