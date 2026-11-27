@@ -12,7 +12,7 @@ from sqlmodel import Session, select
 
 import archiving
 from abs_humidity import rh_to_abs_humidity
-from database import init_db, get_session
+from database import get_session
 from models import SensorReading, Sensor, HourlyReading, DailyReading
 
 app = FastAPI()
@@ -46,8 +46,6 @@ scheduler_started = False
 @app.on_event("startup")
 def on_startup():
     global scheduler_started
-    init_db()
-
     if not scheduler_started:
         archiving.archive_hourly()
         archiving.archive_daily()

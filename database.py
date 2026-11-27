@@ -4,8 +4,6 @@ DATABASE_URL = "sqlite:///./sensors.db"
 engine = create_engine(DATABASE_URL)
 
 
-def init_db():
-    SQLModel.metadata.create_all(engine)
 
 
 def get_session():
