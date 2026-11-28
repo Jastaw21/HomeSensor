@@ -2,7 +2,7 @@ from argon2 import PasswordHasher
 import getpass
 from sqlalchemy import insert, select
 
-from models import User
+from models.models import User
 from database import engine
 from sqlmodel import Session
 
@@ -52,4 +52,4 @@ if __name__ == "__main__":
         db.execute(statement)
         db.commit()
 
-    print(f"User '{_user_name} created")
+    print(f"User '{_user_name}' created")

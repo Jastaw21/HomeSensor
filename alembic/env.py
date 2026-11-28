@@ -7,7 +7,7 @@ from alembic import context
 from sqlmodel import SQLModel
 
 # noinspection PyUnusedImports
-import models
+from models import models
 # noinspection PyUnusedImports
 from database import DATABASE_URL
 # this is the Alembic Config object, which provides

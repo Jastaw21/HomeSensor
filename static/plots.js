@@ -2,10 +2,6 @@ const bodyStyle = window.getComputedStyle(document.body);
 const muted = bodyStyle.getPropertyValue('--muted');
 const border = bodyStyle.getPropertyValue('--border');
 
-// Remote API configuration for offline testing
-// To use a remote host, set these in your browser console or via a local config
-function getApiBaseUrl() { return window.API_BASE_URL || ''; }
-function getApiKey() { return window.API_KEY || new URLSearchParams(window.location.search).get('key'); }
 
 const LAYOUT_BASE = {
     paper_bgcolor: 'transparent',
@@ -14,7 +10,7 @@ const LAYOUT_BASE = {
     font: {color: muted, size: 12, family: 'Roboto, sans-serif'},
     margin: {t: 25, r: 25, b: 25, l: 25},
     xaxis: {gridcolor: 'transparent', linecolor: border, type: 'date'},
-    yaxis: {gridcolor:  border, linecolor: border, range: [15, 25]},
+    yaxis: {gridcolor: border, linecolor: border, range: [15, 25]},
     yaxis2: {gridcolor: 'transparent', linecolor: border, range: [20, 90]},
     hovermode: 'x unified',
     legend: {
@@ -29,7 +25,7 @@ const LAYOUT_BASE = {
     dragmode: false,
 };
 const PLOT_CONFIG = {responsive: true, displayModeBar: false};
-const COLORS = ['#125FC3', '#6ef838', '#F59E0B', '#EF4444', '#8B5CF6', '#12C35A'];
+const COLORS = ['#125FC3', '#6EF838', '#F59E0B', '#EF4444', '#8B5CF6', '#12C35A'];
 const DAILY_GRAPH_FILL_COLOUR = 'rgba(14, 122, 212, 0.16)';
 
 const INITIAL_DAILY_AXIS_LIMITS = {
@@ -40,15 +36,13 @@ const INITIAL_DAILY_AXIS_LIMITS = {
 };
 
 // Helpers
-async function apiFetch(url, params = {}) {
+async function api(url, params = {}) {
     const queryString = new URLSearchParams(params).toString();
-    const fullUrl = getApiBaseUrl() + (queryString ? `${url}?${queryString}` : url);
-    const headers = { 'Content-Type': 'application/json' };
-    const key = getApiKey();
-    if (key) {
-        headers['X-API-KEY'] = key;
-    }
-    const res = await fetch(fullUrl, { headers });
+    const fullUrl = (queryString ? `${url}?${queryString}` : url);
+    const headers = {'Content-Type': 'application/json'};
+
+    const res = await fetch(fullUrl, {headers});
+    if (res.status === 401) location.replace("/login");
     if (!res.ok) throw new Error(`API error ${res.status}: ${res.statusText}`);
     return res.json();
 }
@@ -60,7 +54,7 @@ function getSensorName(sensor) {
 function groupDataBySensor(data) {
     return data.reduce((acc, d) => {
         const name = getSensorName(d.sensor);
-        if (!acc[name]) acc[name] = { id: d.sensor.id, data: [] };
+        if (!acc[name]) acc[name] = {id: d.sensor.id, data: []};
         acc[name].data.push(d);
         return acc;
     }, {});
@@ -116,12 +110,12 @@ function parseUtcTimestamp(timestamp) {
 
 // Data getting
 async function fetchRecordData() {
-    return apiFetch('/records');
+    return api('api/data/records');
 }
 
 async function fetchDailyData() {
     document.getElementById('status').textContent = 'Loading...';
-    const data = await apiFetch('/data/daily');
+    const data = await api('api/data/daily');
 
     const sensorFilter = document.getElementById('sensor-filter').value;
     updateSensorFilter(data);
@@ -146,7 +140,7 @@ function updateSensorFilter(sensorData) {
 
 async function fetchHighResData() {
     document.getElementById('status').textContent = 'Loading...';
-    let data = await apiFetch('/data/consol', { hours: '8735' });
+    let data = await api('api/data/consol', {hours: '8735'});
 
     const hours = parseInt(document.getElementById('range-filter').value);
     if (hours > 0) {
@@ -217,7 +211,7 @@ function updateRecordsCards(highestTemp, lowestTemp, highestHumidity, lowestHumi
 // Updates the daily level summary graphs for temps and humid ranges
 async function renderAggregatedGraphs(sensorData) {
     const groups = groupDataBySensor(sensorData);
-    let { minTemp, maxTemp, minHumidity, maxHumidity } = INITIAL_DAILY_AXIS_LIMITS;
+    let {minTemp, maxTemp, minHumidity, maxHumidity} = INITIAL_DAILY_AXIS_LIMITS;
 
     const tempTraces = [];
     const humidityTraces = [];
@@ -241,7 +235,7 @@ async function renderAggregatedGraphs(sensorData) {
         // low temp
         tempTraces.push({
             x: times, y: minT, name: `${name} min C`,
-            mode: 'lines', line: { color: '#000', width: 0.5},
+            mode: 'lines', line: {color: '#000', width: 0.5},
             showlegend: false,
             hoverinfo: 'skip'
         });
@@ -249,7 +243,7 @@ async function renderAggregatedGraphs(sensorData) {
         // high temp
         tempTraces.push({
             x: times, y: maxT, name: `${name} max C`,
-            mode: 'lines', line: { color: '#000', width: 0.5 },
+            mode: 'lines', line: {color: '#000', width: 0.5},
             fill: 'tonexty',
             fillcolor: DAILY_GRAPH_FILL_COLOUR,
             showlegend: false,
@@ -258,20 +252,20 @@ async function renderAggregatedGraphs(sensorData) {
         // avg temp
         tempTraces.push({
             x: times, y: avgT, name: `${name} avg temp`,
-            mode: 'lines', line: { color: thisColour, width: 2 },
+            mode: 'lines', line: {color: thisColour, width: 2},
         });
 
         // low humidity
         humidityTraces.push({
             x: times, y: minH, name: `${name} min %`,
-            mode: 'lines', line: { color: '#000', width: 0.5 },
+            mode: 'lines', line: {color: '#000', width: 0.5},
             showlegend: false,
             hoverinfo: 'skip'
         });
         // high humidity
         humidityTraces.push({
             x: times, y: maxH, name: `${name} max %`,
-            mode: 'lines', line: { color: '#000', width: 0.5 },
+            mode: 'lines', line: {color: '#000', width: 0.5},
             fill: 'tonexty',
             fillcolor: DAILY_GRAPH_FILL_COLOUR,
             showlegend: false,
@@ -281,26 +275,26 @@ async function renderAggregatedGraphs(sensorData) {
         // avg humidity
         humidityTraces.push({
             x: times, y: avgH, name: `${name} avg humidity`,
-            mode: 'lines', line: { color: thisColour, width: 2 }
+            mode: 'lines', line: {color: thisColour, width: 2}
         })
     }
 
     const limits = generateAxisLimits(maxTemp, minTemp, maxHumidity, minHumidity);
-    
+
     redrawPlot('daily-graph', tempTraces, getLayout({
         xaxis: COMMON_XAXIS,
-        yaxis: { range: [limits.tempMinAxis, limits.tempMaxAxis] }
+        yaxis: {range: [limits.tempMinAxis, limits.tempMaxAxis]}
     }));
-    
+
     redrawPlot('daily-humidity-graph', humidityTraces, getLayout({
         xaxis: COMMON_XAXIS,
-        yaxis: { range: [limits.humidityMinAxis, limits.humidityMaxAxis] }
+        yaxis: {range: [limits.humidityMinAxis, limits.humidityMaxAxis]}
     }));
 }
 
 async function renderGranularGraphs(filtered) {
     const groups = groupDataBySensor(filtered);
-    let { minTemp, maxTemp, minHumidity, maxHumidity } = INITIAL_DAILY_AXIS_LIMITS;
+    let {minTemp, maxTemp, minHumidity, maxHumidity} = INITIAL_DAILY_AXIS_LIMITS;
 
     const tempTraces = [];
     const humidityTraces = [];
@@ -319,12 +313,12 @@ async function renderGranularGraphs(filtered) {
 
         tempTraces.push({
             x: times, y: temps, name: `${name} temp`,
-            mode: 'lines', line: { color: col, width: 2 },
+            mode: 'lines', line: {color: col, width: 2},
             hovertemplate: '%{y:.1f}°C'
         });
         humidityTraces.push({
             x: times, y: humids, name: `${name} humidity`,
-            mode: 'lines', line: { color: col, width: 2, dash: 'dot' },
+            mode: 'lines', line: {color: col, width: 2, dash: 'dot'},
             hovertemplate: '%{y:.1f}%'
         });
     }
@@ -333,12 +327,12 @@ async function renderGranularGraphs(filtered) {
 
     const tempsLayout = getLayout({
         xaxis: COMMON_XAXIS,
-        yaxis: { range: [limits.tempMinAxis, limits.tempMaxAxis] }
+        yaxis: {range: [limits.tempMinAxis, limits.tempMaxAxis]}
     });
     const humidsLayout = getLayout(
         {
             xaxis: COMMON_XAXIS,
-            yaxis: { range: [limits.humidityMinAxis, limits.humidityMaxAxis] }
+            yaxis: {range: [limits.humidityMinAxis, limits.humidityMaxAxis]}
         }
     )
 
@@ -349,6 +343,13 @@ async function renderGranularGraphs(filtered) {
 
 async function runPage() {
 
+    try {
+        const me = api(
+            "/auth/me"
+        )
+    } catch (err) {
+        console.log(err)
+    }
     // get all data
     const data = await fetchHighResData();
     const dailyData = await fetchDailyData();
@@ -363,6 +364,12 @@ async function runPage() {
     // all-time records
     await updateRecords();
 }
+
+document.getElementById('logout').addEventListener('click', async () => {
+        await fetch("/auth/logout", {method: "POST"});
+        location.replace("/login");
+    }
+)
 
 // run on startup
 document.getElementById('range-filter').addEventListener('change', runPage);

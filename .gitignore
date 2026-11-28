@@ -1,2 +1,4 @@
 /sensors.db
-
+__pycache__/
+test.db
+/.idea/

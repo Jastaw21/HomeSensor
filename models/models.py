@@ -9,6 +9,7 @@ class Sensor(SQLModel, table=True):
     name: str
     temp_calibration : float
     humidity_calibration: float
+    api_key_hash: Optional[str] = Field(default=None, unique=True, index=True)
 
 
 class SensorReading(SQLModel, table=True):
