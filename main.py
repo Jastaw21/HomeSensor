@@ -24,6 +24,19 @@ app.add_middleware(
     max_age=8 * 60 * 60,
     https_only=True
 )
+
+
+# Make browsers revalidate the page and its assets on every load (cheap: unchanged
+# files come back as a 304 via the ETag), so a deploy is never mixed with stale cached files.
+@app.middleware("http")
+async def no_stale_assets(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path.startswith("/static") or path in ("/", "/login"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 app.include_router(auth_router)
 app.include_router(ingest_router)
 auth = [Depends(get_current_user)]

@@ -1,0 +1,25 @@
+// Thin wrapper around fetch for the dashboard API.
+// A 401 means the session has expired, so send the user back to the login page.
+
+export class AuthError extends Error {
+}
+
+async function request(url, {params, ...options} = {}) {
+    const query = params ? `?${new URLSearchParams(params)}` : '';
+    const res = await fetch(url + query, options);
+
+    if (res.status === 401) {
+        location.replace('/login');
+        throw new AuthError('Not logged in');
+    }
+    if (!res.ok) throw new Error(`API error ${res.status}: ${res.statusText}`);
+    return res.json();
+}
+
+// granular readings for the last 24h, hourly averages before that
+export const getConsolidated = hours => request('/api/data/consol', {params: {hours}});
+export const getDaily = () => request('/api/data/daily');
+export const getRecords = () => request('/api/data/records');
+export const getSensors = () => request('/api/data/sensors');
+
+export const logout = () => fetch('/auth/logout', {method: 'POST'});

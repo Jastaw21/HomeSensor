@@ -32,7 +32,7 @@
         <option value="0">All time</option>
     </select>
 
-    <button onclick="runPage()">Refresh</button>
+    <button id="refresh" type="button">Refresh</button>
 </div>
 
 <!-- Current readings -->
@@ -59,24 +59,24 @@
 
 <div class="card">
     <h2>Temps</h2>
-    <div id="temps-overview"></div>
+    <div id="temps-overview" class="chart"></div>
 </div>
 
 <div class="card">
     <h2>Humidity</h2>
-    <div id="humidity-overview"></div>
+    <div id="humidity-overview" class="chart"></div>
 </div>
 
 
 
 <div class="card">
     <h2>Daily Temp Range</h2>
-    <div id="daily-graph"></div>
+    <div id="daily-graph" class="chart"></div>
 </div>
 
 <div class="card">
     <h2>Daily Humidity Range</h2>
-    <div id="daily-humidity-graph"></div>
+    <div id="daily-humidity-graph" class="chart"></div>
 </div>
 
 <!-- Historical records -->
@@ -109,7 +109,7 @@
 </div>
 
 
-<script type="module" src="/static/plots.js"></script>
+<script type="module" src="/static/js/dashboard.js"></script>
 
 </body>
 </html>

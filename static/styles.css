@@ -281,3 +281,23 @@ body.login #msg {
     text-align : center;
     min-height : 1.2rem;
 }
+
+#status.error {
+    color : var(--high);
+}
+
+/* latest reading is older than expected: sensor may be offline */
+.stale {
+    opacity : 0.45;
+}
+
+/* Plotly's responsive mode sizes the plot to its container, so the container needs a height */
+.chart {
+    height : 450px;
+}
+
+@media (max-width : 600px) {
+    .chart {
+        height : 320px;
+    }
+}
