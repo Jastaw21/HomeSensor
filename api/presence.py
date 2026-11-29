@@ -35,7 +35,7 @@ def receive_presence_info(message: dict, device: Device = Depends(presence_devic
     # regular updates list the regions the phone is in, which corrects any missed transition
     if kind == "location":
         home = HOME_REGION in (message.get("inregions") or [])
-        event_type = "Location log home " + home
+        event_type = "Location log home " + str(home)
     elif kind == "transition" and message.get("desc") == HOME_REGION and message.get("event") in ("enter", "leave"):
         home = message["event"] == "enter"
         event_type = message["event"]
