@@ -1,0 +1,50 @@
+import secrets
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from sqlmodel import Session
+
+from api.device_auth import hash_key
+from models.models import Device
+from api.auth import get_db
+from sqlalchemy import select
+
+presence_ingest_router = APIRouter(
+    prefix="/api/presence"
+)
+
+basic = HTTPBasic()
+HOME_REGION = "Home"
+
+
+def presence_device_auth(creds: HTTPBasicCredentials = Depends(basic), db: Session = Depends(get_db)) -> Device:
+    device = db.scalar(select(Device).where(Device.device_name == creds.username))
+
+    if device is None or not secrets.compare_digest(device.key_hash, hash_key(creds.password)):
+        raise HTTPException(status_code=401, detail="Invalid key", headers={"WWW-Authenticate": "Basic"})
+
+    return device
+
+
+@presence_ingest_router.post("")
+def receive_presence_info(message: dict, device: Device = Depends(presence_device_auth),
+                          db: Session = Depends(get_db)):
+    kind = message.get("_type")
+
+    # regular updates list the regions the phone is in, which corrects any missed transition
+    if kind == "location":
+        home = HOME_REGION in (message.get("inregions") or [])
+    elif kind == "transition" and message.get("desc") == HOME_REGION and message.get("event") in ("enter", "leave"):
+        home = message["event"] == "enter"
+
+    # other kind of event
+    else:
+        return []
+
+    now = datetime.utcnow()
+    device.last_seen = now
+    if home != device.is_home:
+        device.is_home, device.last_change = home, now
+    db.commit()
+    return []

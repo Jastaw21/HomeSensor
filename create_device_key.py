@@ -1,10 +1,11 @@
-from sqlalchemy import insert, select
 from secrets import token_urlsafe
 
-from api.device_auth import hash_key
-from models.models import Sensor
-from database import engine
+from sqlalchemy import select
 from sqlmodel import Session
+
+from api.device_auth import hash_key
+from database import engine
+from models.models import Sensor
 
 
 def get_number(all_devices: list[int], devices_without_keys: list[int]) -> int:

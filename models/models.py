@@ -7,7 +7,7 @@ from sqlmodel import SQLModel, Field
 class Sensor(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str
-    temp_calibration : float
+    temp_calibration: float
     humidity_calibration: float
     api_key_hash: Optional[str] = Field(default=None, unique=True, index=True)
 
@@ -54,11 +54,22 @@ class Log(SQLModel, table=True):
     message: str
 
 
-class User(SQLModel,table= True):
+class User(SQLModel, table=True):
     __tablename__ = "user"
 
-    id : Optional[int] = Field(default=None,primary_key=True)
-    username : str = Field(unique=True)
-    hashed_password : str
-    is_active : bool
-    role : str
+    id: Optional[int] = Field(default=None, primary_key=True)
+    username: str = Field(unique=True)
+    hashed_password: str
+    is_active: bool
+    role: str
+
+
+class Device(SQLModel, table=True):
+    __tablename__ = "devices"
+
+    id: int | None = Field(default=None, primary_key=True)
+    device_name: str = Field(unique=True)
+    key_hash : str
+    is_home : bool | None = None
+    last_seen : datetime | None = None
+    last_change : datetime | None = None
