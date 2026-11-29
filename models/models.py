@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Optional
 
+from sqlalchemy import table
 from sqlmodel import SQLModel, Field
 
 
@@ -73,3 +74,11 @@ class Device(SQLModel, table=True):
     is_home : bool | None = None
     last_seen : datetime | None = None
     last_change : datetime | None = None
+
+class DeviceLog(SQLModel, table=True):
+    __tablename__ = "device_logs"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    device_name: str
+    timestamp : datetime
+    event : str

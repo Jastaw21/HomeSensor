@@ -6,7 +6,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from sqlmodel import Session
 
 from api.device_auth import hash_key
-from models.models import Device
+from models.models import Device, DeviceLog
 from api.auth import get_db
 from sqlalchemy import select
 
@@ -31,12 +31,14 @@ def presence_device_auth(creds: HTTPBasicCredentials = Depends(basic), db: Sessi
 def receive_presence_info(message: dict, device: Device = Depends(presence_device_auth),
                           db: Session = Depends(get_db)):
     kind = message.get("_type")
-
+    event_type = ""
     # regular updates list the regions the phone is in, which corrects any missed transition
     if kind == "location":
         home = HOME_REGION in (message.get("inregions") or [])
+        event_type = "Location log home " + home
     elif kind == "transition" and message.get("desc") == HOME_REGION and message.get("event") in ("enter", "leave"):
         home = message["event"] == "enter"
+        event_type = message["event"]
 
     # other kind of event
     else:
@@ -46,5 +48,8 @@ def receive_presence_info(message: dict, device: Device = Depends(presence_devic
     device.last_seen = now
     if home != device.is_home:
         device.is_home, device.last_change = home, now
+
+    device_log = DeviceLog(device_name=device.device_name, timestamp=now, event=event_type)
+    db.add(device_log)
     db.commit()
     return []
