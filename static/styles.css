@@ -215,22 +215,33 @@ body.login {
     align-items     : center;
     min-height      : 100vh;
     padding         : 1.5rem;
+    font-family     : system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    /* faint accent glow behind the card */
+    background      : radial-gradient(ellipse at top, color-mix(in srgb, var(--active) 10%, var(--bg)), var(--bg) 60%) fixed;
 }
 
 body.login .card {
     width         : 100%;
-    max-width     : 24rem;
-    padding       : 1.75rem;
-    border-radius : var(--radius);
-    box-shadow    : 0 4px 12px rgba(0, 0, 0, 0.08);
+    max-width     : 22rem;
+    padding       : 2rem 1.75rem 1.75rem;
+    border-radius : 14px;
+    border-top    : 3px solid var(--active);
+    box-shadow    : 0 1px 2px rgba(0, 0, 0, 0.04),
+                    0 8px 24px rgba(0, 0, 0, 0.07);
 }
 
 body.login h2 {
-    font-size     : 1.3rem;
-    font-weight   : 600;
+    font-size      : 1.3rem;
+    font-weight    : 600;
+    letter-spacing : -0.01em;
+    text-align     : center;
+    margin-bottom  : 0.3rem;
+    color          : var(--text);
+}
+
+body.login .subtitle {
     text-align    : center;
-    margin-bottom : 1.25rem;
-    color         : var(--text);
+    margin-bottom : 1.5rem;
 }
 
 body.login .form-grid {
@@ -251,6 +262,18 @@ body.login input {
     font-size     : 0.95rem;
     border-radius : 8px;
     background    : var(--bg);
+    transition    : border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+body.login input::placeholder {
+    color : var(--muted);
+}
+
+/* softer focus ring than the global outline */
+body.login input:focus {
+    outline      : none;
+    border-color : var(--active);
+    box-shadow   : 0 0 0 3px color-mix(in srgb, var(--active) 20%, transparent);
 }
 
 body.login button,
@@ -265,13 +288,20 @@ body.login .button {
     border         : 1px solid var(--active);
     cursor         : pointer;
     margin-top     : 0.25rem;
+    transition     : filter 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
 }
 
 body.login button:hover,
 body.login .button:hover {
-    opacity    : 0.9;
+    filter     : brightness(1.08);
+    box-shadow : 0 4px 12px color-mix(in srgb, var(--active) 30%, transparent);
     background : var(--active);
     color      : var(--surface);
+}
+
+body.login button:active,
+body.login .button:active {
+    transform : translateY(1px);
 }
 
 body.login #msg {
