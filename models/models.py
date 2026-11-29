@@ -25,7 +25,7 @@ class SensorReading(SQLModel, table=True):
 
 
 class HourlyReading(SQLModel, table=True):
-    __tablename__ = "hourly_data"  # type: ignore
+    __tablename__ = "hourly_data"  
     timestamp: datetime = Field(default_factory=utc_now, primary_key=True)
     temp_avg: float
     temp_min: float
@@ -38,7 +38,7 @@ class HourlyReading(SQLModel, table=True):
 
 
 class DailyReading(SQLModel, table=True):
-    __tablename__ = "daily_data"  # type: ignore
+    __tablename__ = "daily_data"
 
     timestamp: datetime = Field(default_factory=utc_now, primary_key=True)
     temp_avg: float
@@ -52,14 +52,14 @@ class DailyReading(SQLModel, table=True):
 
 
 class Log(SQLModel, table=True):
-    __tablename__ = "hourly_log"  # type: ignore
+    __tablename__ = "hourly_log"  
     id: int | None = Field(default=None, primary_key=True)
     timestamp: str
     message: str
 
 
 class User(SQLModel, table=True):
-    __tablename__ = "user"  # type: ignore
+    __tablename__ = "user"  
 
     id: int | None = Field(default=None, primary_key=True)
     username: str = Field(unique=True)
@@ -69,7 +69,7 @@ class User(SQLModel, table=True):
 
 
 class Device(SQLModel, table=True):
-    __tablename__ = "devices"  # type: ignore
+    __tablename__ = "devices"  
 
     id: int | None = Field(default=None, primary_key=True)
     device_name: str = Field(unique=True)
@@ -80,7 +80,7 @@ class Device(SQLModel, table=True):
 
 
 class DeviceLog(SQLModel, table=True):
-    __tablename__ = "device_logs"  # type: ignore
+    __tablename__ = "device_logs"  
 
     id: int | None = Field(default=None, primary_key=True)
     device_name: str
