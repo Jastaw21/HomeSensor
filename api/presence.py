@@ -1,5 +1,5 @@
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
@@ -8,7 +8,7 @@ from sqlmodel import Session
 from api.device_auth import hash_key
 from models.models import Device, DeviceLog
 from api.auth import get_db
-from sqlalchemy import select
+from sqlalchemy import select,desc
 
 presence_ingest_router = APIRouter(
     prefix="/api/presence"
@@ -16,7 +16,7 @@ presence_ingest_router = APIRouter(
 
 basic = HTTPBasic()
 HOME_REGION = "Home"
-
+LOG_INTERVAL = timedelta(minutes=5)
 
 def presence_device_auth(creds: HTTPBasicCredentials = Depends(basic), db: Session = Depends(get_db)) -> Device:
     device = db.scalar(select(Device).where(Device.device_name == creds.username))
@@ -32,6 +32,7 @@ def receive_presence_info(message: dict, device: Device = Depends(presence_devic
                           db: Session = Depends(get_db)):
     kind = message.get("_type")
     event_type = ""
+
     # regular updates list the regions the phone is in, which corrects any missed transition
     if kind == "location":
         home = HOME_REGION in (message.get("inregions") or [])
@@ -46,10 +47,20 @@ def receive_presence_info(message: dict, device: Device = Depends(presence_devic
 
     now = datetime.utcnow()
     device.last_seen = now
-    if home != device.is_home:
+    changed = home != device.is_home
+    if changed:
         device.is_home, device.last_change = home, now
 
-    device_log = DeviceLog(device_name=device.device_name, timestamp=now, event=event_type)
-    db.add(device_log)
+    last_logged = db.scalar(
+        select(DeviceLog.timestamp)
+        .where(DeviceLog.device_name == device.device_name)
+        .order_by(DeviceLog.timestamp.desc())
+        .limit(1)
+    )
+    # always log real movement, only rate limit repeated location updates
+    if (kind == "transition" or changed or last_logged is None
+            or now - last_logged >= LOG_INTERVAL):
+        db.add(DeviceLog(device_name=device.device_name, timestamp=now, event=event_type))
+
     db.commit()
     return []
