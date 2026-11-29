@@ -4,10 +4,9 @@ from argon2.exceptions import VerifyMismatchError, InvalidHashError
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 from database import engine
-from sqlmodel import Session
+from sqlmodel import Session, col
 from models.models import User
 
 ph = PasswordHasher()
@@ -37,7 +36,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/login")
 def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
-    user: User | None = db.scalar(select(User).where(User.username == body.user_name))
+    user: User | None = db.scalar(select(User).where(col(User.username) == body.user_name))
     hash_ = user.hashed_password if user else DUMMY_HASH
 
     try:

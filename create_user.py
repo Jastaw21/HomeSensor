@@ -4,7 +4,7 @@ from sqlalchemy import insert, select
 
 from models.models import User
 from database import engine
-from sqlmodel import Session
+from sqlmodel import Session, col
 
 
 def get_username() -> str:
@@ -14,7 +14,7 @@ def get_username() -> str:
         return get_username()
 
     with Session(engine) as db:
-        matchers = db.scalars(select(User).where(User.username == username)).all()
+        matchers = db.scalars(select(User).where(col(User.username) == username)).all()
         if len(matchers) > 0:
             print(f"Username '{username}' already exists")
             return get_username()
@@ -48,8 +48,8 @@ if __name__ == "__main__":
         role="admin"
     )
 
-    with Session(engine) as db:
-        db.execute(statement)
-        db.commit()
+    with Session(engine) as session:
+        session.exec(statement)
+        session.commit()
 
     print(f"User '{_user_name}' created")

@@ -1,7 +1,7 @@
 from secrets import token_urlsafe
 
 from sqlalchemy import select
-from sqlmodel import Session
+from sqlmodel import Session, col
 
 from api.device_auth import hash_key
 from database import engine
@@ -47,7 +47,7 @@ def get_keys_for_devices():
         if chosen == -1:
             return
         token = token_urlsafe(48)
-        this_device = db.scalar(select(Sensor).where(Sensor.id == chosen))
+        this_device = db.scalars(select(Sensor).where(col(Sensor.id) == chosen)).one()
         this_device.api_key_hash = hash_key(token)
         db.commit()
         print(f'Sensor id {chosen}, name {this_device.name} updated with hash {token}')

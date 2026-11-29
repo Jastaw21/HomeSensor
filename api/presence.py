@@ -1,16 +1,15 @@
+import logging
 import os
 import secrets
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import requests
-
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
-from sqlalchemy.testing.plugin.plugin_base import logging
-from sqlmodel import Session
+from sqlmodel import Session, col
 
 from api.device_auth import hash_key
-from models.models import Device, DeviceLog
+from models.models import Device, DeviceLog, utc_now
 from api.auth import get_db
 from sqlalchemy import select
 
@@ -26,7 +25,7 @@ logger = logging.getLogger("uvicorn.error")
 
 
 def presence_device_auth(creds: HTTPBasicCredentials = Depends(basic), db: Session = Depends(get_db)) -> Device:
-    device = db.scalar(select(Device).where(Device.device_name == creds.username))
+    device = db.scalar(select(Device).where(col(Device.device_name) == creds.username))
 
     if device is None or not secrets.compare_digest(device.key_hash, hash_key(creds.password)):
         raise HTTPException(status_code=401, detail="Invalid key", headers={"WWW-Authenticate": "Basic"})
@@ -68,7 +67,7 @@ def receive_presence_info(message: dict, background_tasks: BackgroundTasks,
     else:
         return []
 
-    now = datetime.utcnow()
+    now = utc_now()
     device.last_seen = now
     changed = home != device.is_home
     if changed:
@@ -76,9 +75,9 @@ def receive_presence_info(message: dict, background_tasks: BackgroundTasks,
 
     # get last time we updated
     last_logged = db.scalar(
-        select(DeviceLog.timestamp)
-        .where(DeviceLog.device_name == device.device_name)
-        .order_by(DeviceLog.timestamp.desc())
+        select(col(DeviceLog.timestamp))
+        .where(col(DeviceLog.device_name) == device.device_name)
+        .order_by(col(DeviceLog.timestamp).desc())
         .limit(1)
     )
     # always log real movement, only rate limit repeated location updates

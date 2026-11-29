@@ -1,5 +1,5 @@
 import os
-
+from contextlib import asynccontextmanager
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import FastAPI, Request, Depends
@@ -12,7 +12,29 @@ import archiving
 from api.data import data_router, ingest_router
 from api.auth import router as auth_router, get_current_user
 from api.presence import presence_ingest_router
+
+scheduler = BackgroundScheduler()
+scheduler_started = False
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    global scheduler_started
+    if not scheduler_started:
+        archiving.archive_hourly()
+        archiving.archive_daily()
+        scheduler.add_job(archiving.archive_hourly, "interval", minutes=60)
+        scheduler.add_job(archiving.archive_daily, "interval", hours=24)
+        scheduler.start()
+        scheduler_started = True
+
+    yield
+
+    scheduler.shutdown()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     docs_url=None,
     redoc_url=None,
     openapi_url=None,
@@ -65,24 +87,3 @@ def root():
     return {
         "status": "running"
     }
-
-
-scheduler = BackgroundScheduler()
-scheduler_started = False
-
-
-@app.on_event("startup")
-def on_startup():
-    global scheduler_started
-    if not scheduler_started:
-        archiving.archive_hourly()
-        archiving.archive_daily()
-        scheduler.add_job(archiving.archive_hourly, "interval", minutes=60)
-        scheduler.add_job(archiving.archive_daily, "interval", hours=24)
-        scheduler.start()
-        scheduler_started = True
-
-
-@app.on_event("shutdown")
-def shutdown_event():
-    scheduler.shutdown()

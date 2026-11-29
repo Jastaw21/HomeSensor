@@ -1,6 +1,6 @@
 from secrets import token_urlsafe
 from sqlalchemy import select
-from sqlmodel import Session
+from sqlmodel import Session, col
 
 from api.device_auth import hash_key
 from database import engine
@@ -15,7 +15,7 @@ if __name__ == "__main__":
 
     token = token_urlsafe(32)
     with Session(engine) as db:
-        device = db.scalar(select(Device).where(Device.device_name == name))
+        device = db.scalar(select(Device).where(col(Device.device_name) == name))
 
         if device is None:
             device = Device(device_name=name, key_hash=hash_key(token))

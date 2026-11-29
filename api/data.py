@@ -6,15 +6,17 @@ from database import SessionLocal
 
 from models.models import SensorReading, HourlyReading, Sensor, DailyReading
 from sqlalchemy import text, select
+from sqlmodel import col
 
 data_router = APIRouter(
-    prefix="/api/data"
-    , tags=["data"]
+    prefix="/api/data",
+    tags=["data"]
 )
 
 ingest_router = APIRouter(
     prefix="/api/data"
 )
+
 
 @ingest_router.post("")
 def receive_data(reading: SensorReading, sensor: Sensor = Depends(get_current_device)):
@@ -32,7 +34,7 @@ def get_hourly_readings():
     with SessionLocal() as db:
         readings = db.execute(
             select(HourlyReading)
-            .order_by(HourlyReading.timestamp.desc())
+            .order_by(col(HourlyReading.timestamp).desc())
             .limit(int(row_number))
         ).scalars().all()
         results = []
@@ -51,9 +53,9 @@ def get_hourly_readings():
                 "sensor": {
 
                     "id": sensor.id,
-                    "name" : sensor.name,
-                    "temp_calibration" : sensor.temp_calibration,
-                    "humidity_calibration" : sensor.humidity_calibration
+                    "name": sensor.name,
+                    "temp_calibration": sensor.temp_calibration,
+                    "humidity_calibration": sensor.humidity_calibration
 
                 } if sensor else None
             })
@@ -63,12 +65,12 @@ def get_hourly_readings():
 
 @data_router.get("/daily")
 def get_daily_readings():
-    row_number = int(364)
+    row_number = 364
 
     with SessionLocal() as db:
         readings = db.execute(
             select(DailyReading)
-            .order_by(DailyReading.timestamp.desc())  # type: ignore
+            .order_by(col(DailyReading.timestamp).desc())
             .limit(int(row_number))
         ).scalars().all()
         results = []
@@ -87,9 +89,9 @@ def get_daily_readings():
                 "sensor": {
 
                     "id": sensor.id,
-                    "name" : sensor.name,
-                    "temp_calibration" : sensor.temp_calibration,
-                    "humidity_calibration" : sensor.humidity_calibration
+                    "name": sensor.name,
+                    "temp_calibration": sensor.temp_calibration,
+                    "humidity_calibration": sensor.humidity_calibration
 
                 } if sensor else None
             })
@@ -104,7 +106,7 @@ def get_granular_readings():
     with SessionLocal() as db:
         readings = db.execute(
             select(SensorReading)
-            .order_by(SensorReading.timestamp.desc())  # type: ignore
+            .order_by(col(SensorReading.timestamp).desc())
             .limit(int(row_number))
         ).scalars().all()
         result = []
@@ -156,23 +158,24 @@ def get_scaled_data(hours: int):
     with SessionLocal() as db:
         full_granular_readings = db.execute(
             text(
-                f"SELECT * "
-                f"FROM sensorreading "
+                "SELECT * "
+                "FROM sensorreading "
                 f"WHERE timestamp >= datetime('now', '-{granular_hours_to_retrieve} hour') "
-                f"ORDER BY timestamp DESC "
+                "ORDER BY timestamp DESC "
             )  # type: ignore
         )  # type: ignore
 
         hourly_readings = db.execute(
             text(
-                f"SELECT temp_avg as temp, "
-                f"humidity_avg as humidity, "
-                f"timestamp, "
-                f"sensor_id "
-                f"FROM hourly_data "
+                "SELECT temp_avg as temp, "
+                "humidity_avg as humidity, "
+                "timestamp, "
+                "sensor_id "
+                "FROM hourly_data "
                 f"WHERE timestamp < datetime('now', '-{granular_hours_to_retrieve} hour') "
-                f"AND timestamp >= datetime('now', '-{granular_hours_to_retrieve + remaining_hourly_hours_to_retrieve} hour') "
-                f"ORDER BY timestamp desc"
+                "AND timestamp >= datetime("
+                f"'now', '-{granular_hours_to_retrieve + remaining_hourly_hours_to_retrieve} hour') "
+                "ORDER BY timestamp desc"
 
             )  # type: ignore
         )
@@ -190,9 +193,9 @@ def get_scaled_data(hours: int):
                 "sensor": {
 
                     "id": sensor.id,
-                    "name" : sensor.name,
-                    "temp_calibration" : sensor.temp_calibration,
-                    "humidity_calibration" : sensor.humidity_calibration
+                    "name": sensor.name,
+                    "temp_calibration": sensor.temp_calibration,
+                    "humidity_calibration": sensor.humidity_calibration
 
                 } if sensor else None
             })
@@ -209,9 +212,9 @@ def get_scaled_data(hours: int):
                 "sensor": {
 
                         "id": sensor.id,
-                        "name" : sensor.name,
-                        "temp_calibration" : sensor.temp_calibration,
-                        "humidity_calibration" : sensor.humidity_calibration
+                        "name": sensor.name,
+                        "temp_calibration": sensor.temp_calibration,
+                        "humidity_calibration": sensor.humidity_calibration
 
                 } if sensor else None
             }
@@ -229,18 +232,18 @@ def get_record(is_temp_query: bool, high: bool):
         if is_temp_query:
             result = db.execute(
                 text(
-                    f"SELECT temp, humidity, timestamp FROM sensorreading "
+                    "SELECT temp, humidity, timestamp FROM sensorreading "
                     f"WHERE temp = (SELECT {func}(temp) FROM sensorreading) "
-                    f"ORDER BY timestamp DESC LIMIT 1")  # type: ignore
+                    "ORDER BY timestamp DESC LIMIT 1")  # type: ignore
             ).first()  # type: ignore
             if not result:
                 return {}
             return {"temp": result[0], "humidity": result[1], "timestamp": result[2]}
         else:
             result = db.execute(text(
-                f"SELECT temp, humidity, timestamp FROM sensorreading "
+                "SELECT temp, humidity, timestamp FROM sensorreading "
                 f"WHERE humidity = (SELECT {func}(humidity) FROM sensorreading) "
-                f"ORDER BY timestamp DESC LIMIT 1")  # type: ignore
+                "ORDER BY timestamp DESC LIMIT 1")  # type: ignore
 
             ).first()  # type: ignore
             if not result:
@@ -261,17 +264,17 @@ def create_sensor(sensor: Sensor):
 def get_records():
     with SessionLocal() as db:
         high_temp_record = db.execute(text(
-            f"SELECT temp, timestamp FROM sensorreading ORDER BY temp DESC LIMIT 1")  # type: ignore
-        ).first()  # type: ignore
+            "SELECT temp, timestamp FROM sensorreading ORDER BY temp DESC LIMIT 1")  # type: ignore
+        ).one()
         low_temp_record = db.execute(text(
-            f"SELECT temp, timestamp FROM sensorreading ORDER BY temp ASC LIMIT 1")  # type: ignore
-        ).first()  # type: ignore
+            "SELECT temp, timestamp FROM sensorreading ORDER BY temp ASC LIMIT 1")  # type: ignore
+        ).one()
         high_humidity_record = db.execute(text(
-            f"SELECT humidity, timestamp FROM sensorreading ORDER BY humidity DESC LIMIT 1")  # type: ignore
-        ).first()  # type: ignore
+            "SELECT humidity, timestamp FROM sensorreading ORDER BY humidity DESC LIMIT 1")  # type: ignore
+        ).one()
         low_humidity_record = db.execute(text(
-            f"SELECT humidity, timestamp FROM sensorreading ORDER BY humidity ASC LIMIT 1")  # type: ignore
-        ).first()  # type: ignore
+            "SELECT humidity, timestamp FROM sensorreading ORDER BY humidity ASC LIMIT 1")  # type: ignore
+        ).one()
 
     return [
         {
@@ -304,10 +307,9 @@ def get_sensors():
         return [
             {
                 "id": res.id,
-                "name" : res.name,
-                "temp_calibration" : res.temp_calibration,
-                "humidity_calibration" : res.humidity_calibration
+                "name": res.name,
+                "temp_calibration": res.temp_calibration,
+                "humidity_calibration": res.humidity_calibration
             }
             for res in results
         ]
-
