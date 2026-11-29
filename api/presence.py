@@ -1,16 +1,18 @@
 import os
 import secrets
 from datetime import datetime, timedelta
+
 import requests
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from sqlalchemy.testing.plugin.plugin_base import logging
 from sqlmodel import Session
 
 from api.device_auth import hash_key
 from models.models import Device, DeviceLog
 from api.auth import get_db
-from sqlalchemy import select, desc
+from sqlalchemy import select
 
 presence_ingest_router = APIRouter(
     prefix="/api/presence"
@@ -19,7 +21,8 @@ presence_ingest_router = APIRouter(
 basic = HTTPBasic()
 HOME_REGION = "Home"
 LOG_INTERVAL = timedelta(minutes=5)
-NTFY_TOPIC = os.environ["NTFY_TOPIC"]
+NTFY_TOPIC = os.environ.get("NTFY_TOPIC")
+logger = logging.getLogger("uvicorn.error")
 
 
 def presence_device_auth(creds: HTTPBasicCredentials = Depends(basic), db: Session = Depends(get_db)) -> Device:
@@ -32,21 +35,22 @@ def presence_device_auth(creds: HTTPBasicCredentials = Depends(basic), db: Sessi
 
 
 def send_notification(is_home: bool):
-    if NTFY_TOPIC is None:
+    if not NTFY_TOPIC:
         return
 
-    if is_home:
-        message_string = "Entered home"
-    else:
-        message_string = "Left home"
-    requests.post(
-        "https://ntfy.sh/" + NTFY_TOPIC,
-        data=message_string
-    )
+    message_string = "Entered Home" if is_home else "Left Home"
+
+    try:
+        response = requests.post(
+            "https://ntfy.sh/" + NTFY_TOPIC, data=message_string, timeout=5)
+        response.raise_for_status()
+    except requests.RequestException as e:
+        logger.warning("ntfy failed: %s", type(e).__name__)
 
 
 @presence_ingest_router.post("")
-def receive_presence_info(message: dict, device: Device = Depends(presence_device_auth),
+def receive_presence_info(message: dict, background_tasks: BackgroundTasks,
+                          device: Device = Depends(presence_device_auth),
                           db: Session = Depends(get_db)):
     kind = message.get("_type")
     event_type = ""
@@ -85,9 +89,7 @@ def receive_presence_info(message: dict, device: Device = Depends(presence_devic
             or now - last_logged >= LOG_INTERVAL):
         db.add(DeviceLog(device_name=device.device_name, timestamp=now, event=event_type))
 
-        # however, only notify on change of location
-        if kind == "transition" or changed:
-            send_notification(home)
-
+    if changed:
+        background_tasks.add_task(send_notification, home)
     db.commit()
     return []
