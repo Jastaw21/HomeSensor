@@ -6,16 +6,19 @@ from datetime import timedelta
 import requests
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from sqlalchemy import select
 from sqlmodel import Session, col
 
-from api.device_auth import hash_key
-from models.models import Device, DeviceLog, utc_now
 from api.auth import get_db
-from sqlalchemy import select
+from api.device_auth import hash_key
+from database import SessionLocal
+from models.models import Device, DeviceLog, utc_now
 
 presence_ingest_router = APIRouter(
     prefix="/api/presence"
 )
+
+presence_reader_router = APIRouter(prefix="/api/presence")
 
 basic = HTTPBasic()
 HOME_REGION = "Home"
@@ -92,3 +95,32 @@ def receive_presence_info(message: dict, background_tasks: BackgroundTasks,
         background_tasks.add_task(send_notification, home)
     db.commit()
     return []
+
+
+@presence_reader_router.get("/status")
+def get_device_status():
+    with SessionLocal() as db:
+        device_status = db.scalars(select(Device).order_by(col(Device.id).desc()))
+
+        return [{
+            "name": device.device_name,
+            "is home": device.is_home,
+            "last seen": device.last_seen,
+            "last change": device.last_change
+        }
+            for device in device_status
+        ]
+
+
+@presence_reader_router.get("/logs")
+def get_device_logs():
+    with SessionLocal() as db:
+        logs = db.scalars(select(DeviceLog).order_by(col(DeviceLog.timestamp).desc()))
+
+        return [{
+            "name": log.device_name,
+            "timestamp": log.timestamp,
+            "event": log.event
+        }
+            for log in logs
+        ]
