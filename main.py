@@ -9,6 +9,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from starlette.responses import RedirectResponse
 
 import archiving
+import automation
 from api.data import data_router, ingest_router
 from api.auth import router as auth_router, get_current_user
 from api.presence import presence_ingest_router, presence_reader_router
@@ -25,6 +26,7 @@ async def lifespan(_: FastAPI):
         archiving.archive_daily()
         scheduler.add_job(archiving.archive_hourly, "interval", minutes=60)
         scheduler.add_job(archiving.archive_daily, "interval", hours=24)
+        scheduler.add_job(automation.update, "interval", seconds=60)
         scheduler.start()
         scheduler_started = True
 

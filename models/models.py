@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from sqlalchemy import table
 from sqlmodel import SQLModel, Field
 
 
@@ -25,7 +26,7 @@ class SensorReading(SQLModel, table=True):
 
 
 class HourlyReading(SQLModel, table=True):
-    __tablename__ = "hourly_data"  
+    __tablename__ = "hourly_data"
     timestamp: datetime = Field(default_factory=utc_now, primary_key=True)
     temp_avg: float
     temp_min: float
@@ -52,14 +53,14 @@ class DailyReading(SQLModel, table=True):
 
 
 class Log(SQLModel, table=True):
-    __tablename__ = "hourly_log"  
+    __tablename__ = "hourly_log"
     id: int | None = Field(default=None, primary_key=True)
     timestamp: str
     message: str
 
 
 class User(SQLModel, table=True):
-    __tablename__ = "user"  
+    __tablename__ = "user"
 
     id: int | None = Field(default=None, primary_key=True)
     username: str = Field(unique=True)
@@ -69,7 +70,7 @@ class User(SQLModel, table=True):
 
 
 class Device(SQLModel, table=True):
-    __tablename__ = "devices"  
+    __tablename__ = "devices"
 
     id: int | None = Field(default=None, primary_key=True)
     device_name: str = Field(unique=True)
@@ -80,9 +81,18 @@ class Device(SQLModel, table=True):
 
 
 class DeviceLog(SQLModel, table=True):
-    __tablename__ = "device_logs"  
+    __tablename__ = "device_logs"
 
     id: int | None = Field(default=None, primary_key=True)
     device_name: str
     timestamp: datetime
     event: str
+
+
+class Automation(SQLModel, table=True):  # single row?
+    id: int | None = Field(default=None, primary_key=True)
+    enabled: bool = False
+    last_desired: bool | None = None  # True = armed; last state successfully applied
+    last_applied_at: datetime | None = None
+    last_attempt_at: datetime | None = None
+    last_error: str | None = None

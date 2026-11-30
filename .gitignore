@@ -2,3 +2,4 @@
 __pycache__/
 test.db
 /.idea/
+blink_cre*.json*
