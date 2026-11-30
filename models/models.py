@@ -1,6 +1,5 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import table
 from sqlmodel import SQLModel, Field
 
 

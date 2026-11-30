@@ -1,4 +1,5 @@
 import asyncio
+import getpass
 import json
 import os
 import sys
@@ -7,7 +8,7 @@ import time
 
 import aiohttp
 from blinkpy import api
-from blinkpy.auth import Auth, LoginError
+from blinkpy.auth import Auth, LoginError, BlinkTwoFARequiredError
 from blinkpy.blinkpy import Blink
 
 CREDS_FILE = os.environ.get("BLINK_CREDS")
@@ -92,6 +93,7 @@ def set_armed(armed: bool):
 
 def get_armed():
     return _run(_get_armed)
+
 
 async def login():
     async with aiohttp.ClientSession() as session:
