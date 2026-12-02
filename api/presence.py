@@ -13,6 +13,7 @@ from api.auth import get_db
 from api.device_auth import hash_key
 from database import SessionLocal
 from models.models import Device, DeviceLog, utc_now
+import automation
 
 presence_ingest_router = APIRouter(
     prefix="/api/presence"
@@ -92,6 +93,7 @@ def receive_presence_info(message: dict, background_tasks: BackgroundTasks,
         db.add(DeviceLog(device_name=device.device_name, timestamp=now, event=event_type))
 
     if changed:
+        background_tasks.add_task(automation.update)
         background_tasks.add_task(send_notification, home)
     db.commit()
     return []

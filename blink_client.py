@@ -25,7 +25,7 @@ class BlinkError(Exception):
 
 def save_creds(auth: Auth):
     if CREDS_FILE is None:
-        raise SystemExit
+        raise BlinkError("BLINK_CREDS not set")
 
     data = {k: v for k, v in auth.login_attributes.items() if k != "password"}
     tmp = CREDS_FILE + ".tmp"
@@ -36,7 +36,7 @@ def save_creds(auth: Auth):
 
 async def connect(session) -> Blink:
     if CREDS_FILE is None:
-        raise SystemExit
+        raise BlinkError("BLINK_CREDS not set")
     with open(CREDS_FILE) as f:
         auth = Auth(json.load(f), no_prompt=True, session=session)
 
@@ -71,13 +71,38 @@ def _run(coro_fn, *args):
         return asyncio.run(asyncio.wait_for(coro_fn(*args), CALL_TIMEOUT))
 
 
+async def load_cameras(blink: Blink) -> Blink:
+    try:
+        ok = await blink.setup_post_verify()
+    except Exception as e:
+        raise BlinkError("couldnt load cameras") from e
+    if not ok or not blink.cameras:
+        raise BlinkError("No cameras loaded")
+    return blink
+
+
+async def _load_cameras():
+    async with aiohttp.ClientSession() as session:
+        blink = await load_cameras(await connect(session))
+        return {c_name: camera.attributes for c_name, camera in blink.cameras.items()}
+
+
+def get_cameras() -> dict:
+    return _run(_load_cameras)
+
+
 async def _set_armed(armed: bool):
     async with aiohttp.ClientSession() as session:
         blink = await connect(session)
+
+        # already in the right state
         if await read_armed(blink) == armed:
             return
+        # what do we want to do, then dispatch it
         call = api.request_system_arm if armed else api.request_system_disarm
         await call(blink, NETWORK_ID)
+
+        # didn't succesfully chane
         if await read_armed(blink) != armed:
             raise BlinkError("Blink did not change state")
 
@@ -121,5 +146,9 @@ if __name__ == "__main__":
         print("armed" if get_armed() else "disarmed")
     elif command in ("arm", "disarm"):
         set_armed(command == "arm")
+    elif command == "cameras":
+        for name, info in get_cameras().items():
+            print(name, json.dumps(info, indent=2, default=str))
+
     else:
-        raise SystemExit("usage: blink_client.py login|status|arm|disarm")
+        raise SystemExit("usage: blink_client.py login|status|arm|disarm|cameras")
