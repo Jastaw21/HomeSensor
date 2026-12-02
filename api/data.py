@@ -18,6 +18,30 @@ ingest_router = APIRouter(
 )
 
 
+def _get_sensor(db, sensor_id) -> Sensor | None:
+    # db.get caches per session, so calling this once per row is cheap
+    return db.get(Sensor, sensor_id) if sensor_id else None
+
+
+def _corrections(sensor: Sensor | None) -> tuple[float, float]:
+    """(temp, humidity) calibration offsets, 0.0 when unknown."""
+    if sensor is None:
+        return 0.0, 0.0
+    return sensor.temp_calibration or 0.0, sensor.humidity_calibration or 0.0
+
+
+def _sensor_dict(sensor: Sensor | None) -> dict | None:
+    if sensor is None:
+        return None
+    return {
+        "id": sensor.id,
+        "name": sensor.name,
+        "temp_calibration": sensor.temp_calibration,
+        "humidity_calibration": sensor.humidity_calibration,
+        "sensor_type": sensor.sensor_type if sensor.sensor_type is not None else "n/a",
+    }
+
+
 @ingest_router.post("")
 def receive_data(reading: SensorReading, sensor: Sensor = Depends(get_current_device)):
     with SessionLocal() as s:
@@ -28,6 +52,7 @@ def receive_data(reading: SensorReading, sensor: Sensor = Depends(get_current_de
         return {"status": "ok", "id": reading.id}
 
 
+# noinspection PyUnresolvedReferences
 @data_router.get("/hourly")
 def get_hourly_readings():
     row_number = int(14 * 24)
@@ -39,9 +64,8 @@ def get_hourly_readings():
         ).scalars().all()
         results = []
         for r in readings:
-            sensor = db.get(Sensor, r.sensor_id) if r.sensor_id else None
-            temp_correction = sensor.temp_calibration if sensor and sensor.temp_calibration else 0.0
-            humidity_correction = sensor.humidity_calibration if sensor and sensor.humidity_calibration else 0.0
+            sensor = _get_sensor(db, r.sensor_id)
+            temp_correction, humidity_correction = _corrections(sensor)
             results.append({
                 "timestamp": r.timestamp,
                 "temp_avg": r.temp_avg + temp_correction,
@@ -50,19 +74,13 @@ def get_hourly_readings():
                 "humidity_avg": r.humidity_avg + humidity_correction,
                 "humidity_min": r.humidity_min + humidity_correction,
                 "humidity_max": r.humidity_max + humidity_correction,
-                "sensor": {
-
-                    "id": sensor.id,
-                    "name": sensor.name,
-                    "temp_calibration": sensor.temp_calibration,
-                    "humidity_calibration": sensor.humidity_calibration
-
-                } if sensor else None
+                "sensor": _sensor_dict(sensor)
             })
 
         return results
 
 
+# noinspection PyUnresolvedReferences
 @data_router.get("/daily")
 def get_daily_readings():
     row_number = 364
@@ -75,9 +93,8 @@ def get_daily_readings():
         ).scalars().all()
         results = []
         for r in readings:
-            sensor = db.get(Sensor, r.sensor_id) if r.sensor_id else None
-            temp_correction = sensor.temp_calibration if sensor and sensor.temp_calibration else 0.0
-            humidity_correction = sensor.humidity_calibration if sensor and sensor.humidity_calibration else 0.0
+            sensor = _get_sensor(db, r.sensor_id)
+            temp_correction, humidity_correction = _corrections(sensor)
             results.append({
                 "timestamp": r.timestamp,
                 "temp_avg": r.temp_avg + temp_correction,
@@ -86,19 +103,13 @@ def get_daily_readings():
                 "humidity_avg": r.humidity_avg + humidity_correction,
                 "humidity_min": r.humidity_min + humidity_correction,
                 "humidity_max": r.humidity_max + humidity_correction,
-                "sensor": {
-
-                    "id": sensor.id,
-                    "name": sensor.name,
-                    "temp_calibration": sensor.temp_calibration,
-                    "humidity_calibration": sensor.humidity_calibration
-
-                } if sensor else None
+                "sensor": _sensor_dict(sensor)
             })
 
         return results
 
 
+# noinspection PyUnresolvedReferences
 @data_router.get("/granular")
 def get_granular_readings():
     # get the last 14 days of data
@@ -111,16 +122,16 @@ def get_granular_readings():
         ).scalars().all()
         result = []
         for r in readings:
-            sensor = db.get(Sensor, r.sensor_id) if r.sensor_id else None
-            temp_correction = sensor.temp_calibration if sensor and sensor.temp_calibration else 0.0
-            humidity_correction = sensor.humidity_calibration if sensor and sensor.humidity_calibration else 0.0
+            sensor = _get_sensor(db, r.sensor_id)
+            temp_correction, humidity_correction = _corrections(sensor)
             result.append({
                 "id": r.id,
                 "temp": r.temp + temp_correction,
                 "humidity": r.humidity + humidity_correction,
                 "timestamp": r.timestamp,
                 "sensor_id": r.sensor_id,
-                "sensor": sensor.name if sensor else None
+                "sensor": sensor.name if sensor else None,
+                "sensor_type": sensor.sensor_type if sensor and sensor.sensor_type is not None else "n/a"
             })
         return result
 
@@ -150,6 +161,7 @@ HISTORY_DATA_STEPS = [
 ]
 
 
+# noinspection PyUnresolvedReferences
 @data_router.get("/consol")
 def get_scaled_data(hours: int):
     granular_hours_to_retrieve = min(24, hours)
@@ -182,41 +194,25 @@ def get_scaled_data(hours: int):
 
         results = []
         for reading in hourly_readings:
-            sensor = db.get(Sensor, reading.sensor_id) if reading.sensor_id else None
-            temp_correction = sensor.temp_calibration if sensor and sensor.temp_calibration else 0.0
-            humidity_correction = sensor.humidity_calibration if sensor and sensor.humidity_calibration else 0.0
+            sensor = _get_sensor(db, reading.sensor_id)
+            temp_correction, humidity_correction = _corrections(sensor)
             results.append({
                 "temp": reading.temp + temp_correction,
                 "humidity": reading.humidity + humidity_correction,
                 "timestamp": reading.timestamp,
                 "sensor_id": reading.sensor_id,
-                "sensor": {
-
-                    "id": sensor.id,
-                    "name": sensor.name,
-                    "temp_calibration": sensor.temp_calibration,
-                    "humidity_calibration": sensor.humidity_calibration
-
-                } if sensor else None
+                "sensor": _sensor_dict(sensor)
             })
 
         for reading in full_granular_readings:
-            sensor = db.get(Sensor, reading.sensor_id) if reading.sensor_id else None
-            temp_correction = sensor.temp_calibration if sensor and sensor.temp_calibration else 0.0
-            humidity_correction = sensor.humidity_calibration if sensor and sensor.humidity_calibration else 0.0
+            sensor = _get_sensor(db, reading.sensor_id)
+            temp_correction, humidity_correction = _corrections(sensor)
             results.append({
                 "temp": reading.temp + temp_correction,
                 "humidity": reading.humidity + humidity_correction,
                 "timestamp": reading.timestamp,
                 "sensor_id": reading.sensor_id,
-                "sensor": {
-
-                        "id": sensor.id,
-                        "name": sensor.name,
-                        "temp_calibration": sensor.temp_calibration,
-                        "humidity_calibration": sensor.humidity_calibration
-
-                } if sensor else None
+                "sensor": _sensor_dict(sensor)
             }
             )
 
@@ -304,12 +300,4 @@ def get_records():
 def get_sensors():
     with SessionLocal() as db:
         results = db.scalars(select(Sensor)).all()
-        return [
-            {
-                "id": res.id,
-                "name": res.name,
-                "temp_calibration": res.temp_calibration,
-                "humidity_calibration": res.humidity_calibration
-            }
-            for res in results
-        ]
+        return [_sensor_dict(res) for res in results]

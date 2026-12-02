@@ -27,7 +27,7 @@ async def lifespan(_: FastAPI):
         scheduler.add_job(archiving.archive_hourly, "interval", minutes=60)
         scheduler.add_job(archiving.archive_daily, "interval", hours=24)
         scheduler.add_job(automation.update, "interval", seconds=60)
-        #scheduler.add_job(automation.poll_camera_temps,"interval", minutes=30)
+        # scheduler.add_job(automation.poll_camera_temps,"interval", minutes=30)
         scheduler.start()
         scheduler_started = True
 
@@ -66,7 +66,7 @@ app.include_router(auth_router)
 app.include_router(ingest_router)
 auth = [Depends(get_current_user)]
 app.include_router(data_router, dependencies=auth)
-app.include_router(presence_reader_router,dependencies=auth)
+app.include_router(presence_reader_router, dependencies=auth)
 app.include_router(presence_ingest_router)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
