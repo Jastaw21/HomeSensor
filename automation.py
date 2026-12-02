@@ -1,8 +1,6 @@
-import hashlib
 import logging
 from datetime import timedelta
 
-from fastapi import HTTPException
 from sqlalchemy import select
 
 import blink_client
@@ -64,44 +62,48 @@ def update():
         db.commit()
 
 
+CAMERA_TYPE = "camera"
+
+
 def poll_camera_temps():
     try:
-        cams: dict = blink_client.get_cameras()
+        cams = blink_client.get_cameras()
     except Exception as e:
         logger.warning("Get cameras failed: %s", type(e).__name__)
         return
 
-    insert_new_cameras_if_required(cams)
+    # get_cameras() is {name: attributes}; we only need the attributes.
+    # Skip cameras that never report a temperature (e.g. the doorbell).
+    cams = [c for c in cams.values() if c.get("temperature_c") is not None]
+
     with SessionLocal() as db:
+        sensors = get_or_create_camera_sensors(db, cams)
         for cam in cams:
-            this_cam = db.scalar(select(Sensor).where(Sensor.vendor_sensor_id == cam.get("camera_id")))
-            if this_cam is None:
-                logger.warning("Couldn't find camera")
-                continue
-            temp_c = cam.get("temperature_c")
-            if temp_c is None:
-                continue
-            humidity = 0.0
-            reading = SensorReading(
-                temp=temp_c, humidity=humidity, sensor_id=this_cam.sensor_id
-            )
-            db.add(reading)
+            db.add(SensorReading(
+                temp=cam["temperature_c"],
+                humidity=0.0,  # cameras have no humidity sensor
+                sensor_id=sensors[str(cam["camera_id"])].id,
+            ))
         db.commit()
 
 
-def insert_new_cameras_if_required(cameras_in: dict):
-    with SessionLocal() as db:
-        existing_cameras = db.scalars(select(Sensor).where(Sensor.sensor_type == "camera")).all()
-        existing_ids = [i.camera_id for i in existing_cameras]
-        for k, v in cameras_in.items():
-            camera_id = v["camera_id"]
-            if camera_id not in existing_ids:
-                new_cam = Sensor(
-                    name=v["name"],
-                    temp_calibration=0.0,
-                    humidity_calibration=0.0,
-                    sensor_type="Camera",
-                    vendor_sensor_id=camera_id
-                )
-                db.add(new_cam)
-            db.commit()
+def get_or_create_camera_sensors(db, cams) -> dict[str, Sensor]:
+    """Return {camera_id: Sensor}, adding a Sensor row for any camera we haven't seen."""
+    sensors = {
+        s.vendor_sensor_id: s
+        for s in db.scalars(select(Sensor).where(Sensor.sensor_type == CAMERA_TYPE))
+    }
+    for cam in cams:
+        camera_id = str(cam["camera_id"])
+        if camera_id not in sensors:
+            sensor = Sensor(
+                name=cam["name"],
+                temp_calibration=0.0,
+                humidity_calibration=0.0,
+                sensor_type=CAMERA_TYPE,
+                vendor_sensor_id=camera_id,
+            )
+            db.add(sensor)
+            sensors[camera_id] = sensor
+    db.flush()  # assigns ids to the new rows so readings can reference them
+    return sensors
