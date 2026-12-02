@@ -1,4 +1,5 @@
 import os
+from datetime import datetime
 from contextlib import asynccontextmanager
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -27,7 +28,8 @@ async def lifespan(_: FastAPI):
         scheduler.add_job(archiving.archive_hourly, "interval", minutes=60)
         scheduler.add_job(archiving.archive_daily, "interval", hours=24)
         scheduler.add_job(automation.update, "interval", seconds=60)
-        # scheduler.add_job(automation.poll_camera_temps,"interval", minutes=30)
+        # next_run_time=now: also poll once at startup (i.e. on deploy), not only after the first 30 min
+        scheduler.add_job(automation.poll_camera_temps, "interval", minutes=30, next_run_time=datetime.now())
         scheduler.start()
         scheduler_started = True
 

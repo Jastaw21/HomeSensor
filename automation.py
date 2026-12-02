@@ -6,7 +6,7 @@ from sqlalchemy import select
 import blink_client
 import threading
 from database import SessionLocal
-from models.models import Automation, Device, utc_now, Sensor, SensorReading
+from models.models import Automation, Device, utc_now, Sensor, SensorReading, CAMERA_TYPE
 
 ARM_DELAY = timedelta(minutes=2)
 RETRY_DELAY = timedelta(minutes=5)
@@ -60,9 +60,6 @@ def update():
             auto.last_error = f"{type(e).__name__}: {e}"[:200]
             logger.warning("blink failed: %s", type(e).__name__)
         db.commit()
-
-
-CAMERA_TYPE = "camera"
 
 
 def poll_camera_temps():

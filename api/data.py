@@ -1,10 +1,12 @@
-from fastapi import APIRouter, Depends
+from datetime import timedelta
+
+from fastapi import APIRouter, Depends, Query
 
 from api.abs_humidity import rh_to_abs_humidity
 from api.device_auth import get_current_device
 from database import SessionLocal
 
-from models.models import SensorReading, HourlyReading, Sensor, DailyReading
+from models.models import SensorReading, HourlyReading, Sensor, DailyReading, CAMERA_TYPE, utc_now
 from sqlalchemy import text, select
 from sqlmodel import col
 
@@ -15,6 +17,17 @@ data_router = APIRouter(
 
 ingest_router = APIRouter(
     prefix="/api/data"
+)
+
+# TEMP: keep camera readings out of the existing dashboard endpoints until the
+# frontend can tell sensor types apart. Set to False to show everything again.
+# Cameras are still readable from /outdoor either way.
+HIDE_CAMERAS_FROM_READS = True
+
+# SQL condition on a table with a sensor_id column. Readings with no sensor_id are legacy, so keep them.
+VISIBLE_SENSORS = (
+    f"(sensor_id IS NULL OR sensor_id NOT IN (SELECT id FROM sensor WHERE sensor_type = '{CAMERA_TYPE}'))"
+    if HIDE_CAMERAS_FROM_READS else "1=1"
 )
 
 
@@ -59,6 +72,7 @@ def get_hourly_readings():
     with SessionLocal() as db:
         readings = db.execute(
             select(HourlyReading)
+            .where(text(VISIBLE_SENSORS))
             .order_by(col(HourlyReading.timestamp).desc())
             .limit(int(row_number))
         ).scalars().all()
@@ -88,6 +102,7 @@ def get_daily_readings():
     with SessionLocal() as db:
         readings = db.execute(
             select(DailyReading)
+            .where(text(VISIBLE_SENSORS))
             .order_by(col(DailyReading.timestamp).desc())
             .limit(int(row_number))
         ).scalars().all()
@@ -117,6 +132,7 @@ def get_granular_readings():
     with SessionLocal() as db:
         readings = db.execute(
             select(SensorReading)
+            .where(text(VISIBLE_SENSORS))
             .order_by(col(SensorReading.timestamp).desc())
             .limit(int(row_number))
         ).scalars().all()
@@ -173,6 +189,7 @@ def get_scaled_data(hours: int):
                 "SELECT * "
                 "FROM sensorreading "
                 f"WHERE timestamp >= datetime('now', '-{granular_hours_to_retrieve} hour') "
+                f"AND {VISIBLE_SENSORS} "
                 "ORDER BY timestamp DESC "
             )  # type: ignore
         )  # type: ignore
@@ -187,6 +204,7 @@ def get_scaled_data(hours: int):
                 f"WHERE timestamp < datetime('now', '-{granular_hours_to_retrieve} hour') "
                 "AND timestamp >= datetime("
                 f"'now', '-{granular_hours_to_retrieve + remaining_hourly_hours_to_retrieve} hour') "
+                f"AND {VISIBLE_SENSORS} "
                 "ORDER BY timestamp desc"
 
             )  # type: ignore
@@ -229,7 +247,8 @@ def get_record(is_temp_query: bool, high: bool):
             result = db.execute(
                 text(
                     "SELECT temp, humidity, timestamp FROM sensorreading "
-                    f"WHERE temp = (SELECT {func}(temp) FROM sensorreading) "
+                    f"WHERE temp = (SELECT {func}(temp) FROM sensorreading WHERE {VISIBLE_SENSORS}) "
+                    f"AND {VISIBLE_SENSORS} "
                     "ORDER BY timestamp DESC LIMIT 1")  # type: ignore
             ).first()  # type: ignore
             if not result:
@@ -238,7 +257,8 @@ def get_record(is_temp_query: bool, high: bool):
         else:
             result = db.execute(text(
                 "SELECT temp, humidity, timestamp FROM sensorreading "
-                f"WHERE humidity = (SELECT {func}(humidity) FROM sensorreading) "
+                f"WHERE humidity = (SELECT {func}(humidity) FROM sensorreading WHERE {VISIBLE_SENSORS}) "
+                f"AND {VISIBLE_SENSORS} "
                 "ORDER BY timestamp DESC LIMIT 1")  # type: ignore
 
             ).first()  # type: ignore
@@ -260,16 +280,20 @@ def create_sensor(sensor: Sensor):
 def get_records():
     with SessionLocal() as db:
         high_temp_record = db.execute(text(
-            "SELECT temp, timestamp FROM sensorreading ORDER BY temp DESC LIMIT 1")  # type: ignore
+            f"SELECT temp, timestamp FROM sensorreading WHERE {VISIBLE_SENSORS} "
+            "ORDER BY temp DESC LIMIT 1")  # type: ignore
         ).one()
         low_temp_record = db.execute(text(
-            "SELECT temp, timestamp FROM sensorreading ORDER BY temp ASC LIMIT 1")  # type: ignore
+            f"SELECT temp, timestamp FROM sensorreading WHERE {VISIBLE_SENSORS} "
+            "ORDER BY temp ASC LIMIT 1")  # type: ignore
         ).one()
         high_humidity_record = db.execute(text(
-            "SELECT humidity, timestamp FROM sensorreading ORDER BY humidity DESC LIMIT 1")  # type: ignore
+            f"SELECT humidity, timestamp FROM sensorreading WHERE {VISIBLE_SENSORS} "
+            "ORDER BY humidity DESC LIMIT 1")  # type: ignore
         ).one()
         low_humidity_record = db.execute(text(
-            "SELECT humidity, timestamp FROM sensorreading ORDER BY humidity ASC LIMIT 1")  # type: ignore
+            f"SELECT humidity, timestamp FROM sensorreading WHERE {VISIBLE_SENSORS} "
+            "ORDER BY humidity ASC LIMIT 1")  # type: ignore
         ).one()
 
     return [
@@ -296,8 +320,32 @@ def get_records():
     ]
 
 
+# TEMP: camera temps on their own until the dashboard can show them properly
+@data_router.get("/outdoor")
+def get_camera_readings(hours: int = Query(24 * 7, ge=1, le=24 * 366)):
+    since = utc_now() - timedelta(hours=hours)
+    with SessionLocal() as db:
+        rows = db.execute(
+            select(SensorReading, Sensor)
+            .join(Sensor, col(Sensor.id) == col(SensorReading.sensor_id))
+            .where(Sensor.sensor_type == CAMERA_TYPE, col(SensorReading.timestamp) >= since)
+            .order_by(col(SensorReading.timestamp).desc())
+        ).all()
+        return [
+            {
+                "temp": r.temp + _corrections(sensor)[0],
+                "timestamp": r.timestamp,
+                "sensor_id": r.sensor_id,
+                "sensor": sensor.name,
+            }
+            for r, sensor in rows
+        ]
+
+
 @data_router.get("/sensors")
 def get_sensors():
     with SessionLocal() as db:
         results = db.scalars(select(Sensor)).all()
+        if HIDE_CAMERAS_FROM_READS:
+            results = [res for res in results if res.sensor_type != CAMERA_TYPE]
         return [_sensor_dict(res) for res in results]

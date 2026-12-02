@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 from sqlmodel import SQLModel, Field
 
+CAMERA_TYPE = "camera"  # Sensor.sensor_type for Blink cameras
 
 def utc_now() -> datetime:
     """Current UTC time without tzinfo, matching the naive timestamps stored in the db"""
