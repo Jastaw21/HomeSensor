@@ -27,6 +27,7 @@ async def lifespan(_: FastAPI):
         scheduler.add_job(archiving.archive_hourly, "interval", minutes=60)
         scheduler.add_job(archiving.archive_daily, "interval", hours=24)
         scheduler.add_job(automation.update, "interval", seconds=60)
+        scheduler.add_job(automation.poll_camera_temps,"interval", minutes=30)
         scheduler.start()
         scheduler_started = True
 

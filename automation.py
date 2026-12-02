@@ -1,16 +1,19 @@
+import hashlib
 import logging
 from datetime import timedelta
 
+from fastapi import HTTPException
 from sqlalchemy import select
 
 import blink_client
-
+import threading
 from database import SessionLocal
-from models.models import Automation, Device, utc_now
+from models.models import Automation, Device, utc_now, Sensor, SensorReading
 
 ARM_DELAY = timedelta(minutes=2)
 RETRY_DELAY = timedelta(minutes=5)
 logger = logging.getLogger("uvicorn.error")
+_update_lock = threading.Lock()
 
 
 def desired_state(devices, now):
@@ -31,7 +34,7 @@ def desired_state(devices, now):
 
 
 def update():
-    with SessionLocal() as db:
+    with _update_lock, SessionLocal() as db:
         auto = db.get(Automation, 1)
 
         if auto is None or not auto.enabled:
@@ -48,6 +51,7 @@ def update():
         if auto.last_error and auto.last_attempt_at and now - auto.last_attempt_at < RETRY_DELAY:
             return
 
+        # we're now trying
         auto.last_attempt_at = now
         try:
             blink_client.set_armed(want)
@@ -58,3 +62,46 @@ def update():
             auto.last_error = f"{type(e).__name__}: {e}"[:200]
             logger.warning("blink failed: %s", type(e).__name__)
         db.commit()
+
+
+def poll_camera_temps():
+    try:
+        cams: dict = blink_client.get_cameras()
+    except Exception as e:
+        logger.warning("Get cameras failed: %s", type(e).__name__)
+        return
+
+    insert_new_cameras_if_required(cams)
+    with SessionLocal() as db:
+        for cam in cams:
+            this_cam = db.scalar(select(Sensor).where(Sensor.vendor_sensor_id == cam.get("camera_id")))
+            if this_cam is None:
+                logger.warning("Couldn't find camera")
+                continue
+            temp_c = cam.get("temperature_c")
+            if temp_c is None:
+                continue
+            humidity = 0.0
+            reading = SensorReading(
+                temp=temp_c, humidity=humidity, sensor_id=this_cam.sensor_id
+            )
+            db.add(reading)
+        db.commit()
+
+
+def insert_new_cameras_if_required(cameras_in: dict):
+    with SessionLocal() as db:
+        existing_cameras = db.scalars(select(Sensor).where(Sensor.sensor_type == "camera")).all()
+        existing_ids = [i.camera_id for i in existing_cameras]
+        for k, v in cameras_in.items():
+            camera_id = v["camera_id"]
+            if camera_id not in existing_ids:
+                new_cam = Sensor(
+                    name=v["name"],
+                    temp_calibration=0.0,
+                    humidity_calibration=0.0,
+                    sensor_type="Camera",
+                    vendor_sensor_id=camera_id
+                )
+                db.add(new_cam)
+            db.commit()

@@ -14,6 +14,8 @@ class Sensor(SQLModel, table=True):
     temp_calibration: float
     humidity_calibration: float
     api_key_hash: str | None = Field(default=None, unique=True, index=True)
+    sensor_type: str | None = Field(default=None)
+    vendor_sensor_id : str | None = Field(default=None)
 
 
 class SensorReading(SQLModel, table=True):
