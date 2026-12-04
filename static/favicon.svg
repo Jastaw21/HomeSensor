@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+    <!-- Tile -->
+    <rect width="64" height="64" rx="14" fill="#57599D"/>
+    <!-- House -->
+    <path d="M32 10 L54 29 H48 V53 H16 V29 H10 Z" fill="#F6F0E8" stroke-linejoin="round"/>
+    <!-- Thermometer -->
+    <rect x="28.5" y="24" width="7" height="20" rx="3.5" fill="#D8CEC1"/>
+    <rect x="30.5" y="31" width="3" height="14" fill="#C25239"/>
+    <circle cx="32" cy="45" r="6" fill="#C25239"/>
+</svg>
