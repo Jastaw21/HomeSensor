@@ -14,6 +14,7 @@ import automation
 from api.data import data_router, ingest_router
 from api.auth import router as auth_router, get_current_user
 from api.presence import presence_ingest_router, presence_reader_router
+from api.schedule import schedule_router
 
 scheduler = BackgroundScheduler()
 scheduler_started = False
@@ -69,6 +70,7 @@ app.include_router(ingest_router)
 auth = [Depends(get_current_user)]
 app.include_router(data_router, dependencies=auth)
 app.include_router(presence_reader_router, dependencies=auth)
+app.include_router(schedule_router, dependencies=auth)
 app.include_router(presence_ingest_router)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 

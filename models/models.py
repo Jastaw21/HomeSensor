@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, time, timezone
 
 from sqlmodel import SQLModel, Field
 
@@ -98,3 +98,11 @@ class Automation(SQLModel, table=True):  # single row?
     last_applied_at: datetime | None = None
     last_attempt_at: datetime | None = None
     last_error: str | None = None
+
+
+class SleepSchedule(SQLModel, table=True):
+    __tablename__ = "sleep_schedule"
+
+    weekday: int = Field(primary_key=True)  # 0=Mon .. 6=Sun, the evening you go to bed
+    sleep: time | None = None  # local time; before noon means after midnight
+    wake: time | None = None  # None for both = don't night-arm that night

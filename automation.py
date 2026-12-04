@@ -1,23 +1,51 @@
 import logging
-from datetime import timedelta
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
 import blink_client
 import threading
 from database import SessionLocal
-from models.models import Automation, Device, utc_now, Sensor, SensorReading, CAMERA_TYPE
+from models.models import Automation, Device, utc_now, Sensor, SensorReading, SleepSchedule, CAMERA_TYPE
 
 ARM_DELAY = timedelta(minutes=2)
 RETRY_DELAY = timedelta(minutes=5)
+PRE_WAKE = timedelta(minutes=15)  # disarm a little before the alarm, in case you're up early
+HOME_TZ = ZoneInfo("Europe/London")
 logger = logging.getLogger("uvicorn.error")
 _update_lock = threading.Lock()
 
 
-def desired_state(devices, now):
-    # we have someone home, we don't want it armed
+def night_window(row: SleepSchedule | None, evening: date):
+    """(start, end) in HOME_TZ of the night that starts on this evening, or None if skipped"""
+    if row is None or row.sleep is None or row.wake is None:
+        return None
+    start = datetime.combine(evening, row.sleep, HOME_TZ)
+    if row.sleep < time(12):  # e.g. 00:30 is after midnight, so the next calendar day
+        start += timedelta(days=1)
+    end = datetime.combine(start.date(), row.wake, HOME_TZ)
+    if end <= start:
+        end += timedelta(days=1)
+    return start, end - PRE_WAKE
+
+
+def is_night(schedule: dict[int, SleepSchedule], now: datetime) -> bool:
+    """now is naive utc, like everything else in the db"""
+    local = now.replace(tzinfo=timezone.utc).astimezone(HOME_TZ)
+    today = local.date()
+    # last night's window may still be open this morning
+    for evening in (today - timedelta(days=1), today):
+        window = night_window(schedule.get(evening.weekday()), evening)
+        if window and window[0] <= local < window[1]:
+            return True
+    return False
+
+
+def desired_state(devices, now, night=False):
+    # we have someone home: armed while asleep, otherwise not
     if any(d.is_home for d in devices):
-        return False
+        return night
 
     # one or more devices are in an unknown state, don't do anything
     if not devices or any(d.is_home is None or d.last_change is None for d in devices):
@@ -39,7 +67,8 @@ def update():
             return
 
         now = utc_now()
-        want = desired_state(db.scalars(select(Device)).all(), now)
+        schedule = {row.weekday: row for row in db.scalars(select(SleepSchedule))}
+        want = desired_state(db.scalars(select(Device)).all(), now, is_night(schedule, now))
 
         # either theres no automation, or we're already in the right state
         if want is None or want == auto.last_desired:
