@@ -336,16 +336,14 @@ def get_camera_readings(hours: int = Query(24 * 7, ge=1, le=24 * 366)):
                 "temp": r.temp + _corrections(sensor)[0],
                 "timestamp": r.timestamp,
                 "sensor_id": r.sensor_id,
-                "sensor": sensor.name,
+                "sensor": _sensor_dict(sensor),
             }
             for r, sensor in rows
         ]
 
 
 @data_router.get("/sensors")
-def get_sensors():
+def get_sensors(sensor_type: str):
     with SessionLocal() as db:
         results = db.scalars(select(Sensor)).all()
-        if HIDE_CAMERAS_FROM_READS:
-            results = [res for res in results if res.sensor_type != CAMERA_TYPE]
-        return [_sensor_dict(res) for res in results]
+        return [_sensor_dict(res) for res in results if res.sensor_type == sensor_type]

@@ -1,7 +1,7 @@
 // Dashboard entry point.
 // load() hits the network (start, Refresh button, timer); render() redraws from
 // the cached state, so changing a filter is instant and makes no requests.
-import {AuthError, getConsolidated, getDaily, getRecords, getSensors, logout} from './api.js';
+import {AuthError, getConsolidated, getDaily, getOutdoor, getRecords, getSensors, logout} from './api.js';
 import {filterBy, groupBySensor, normalise} from './data.js';
 import {lineChart, rangeChart} from './charts.js';
 import {fillSensorFilter, setStatus, updateLatest, updateRecords} from './cards.js';
@@ -11,22 +11,26 @@ const REFRESH_MS = 5 * 60_000;
 
 const sensorFilter = document.getElementById('sensor-filter');
 const rangeFilter = document.getElementById('range-filter');
+const outdoorSensorFilter = document.getElementById('outdoor-filter');
 
-const state = {granular: [], daily: [], records: [], loadedAt: null};
+
+const state = {granular: [], daily: [], records: [], outdoor: [], loadedAt: null};
 let inFlight = null;
 
 // overlapping calls share one request, so an older response can't overwrite a newer one
 function load() {
     inFlight ??= (async () => {
         setStatus('Loading...');
-        const [granular, daily, records, sensors] = await Promise.all([
-            getConsolidated(HISTORY_HOURS), getDaily(), getRecords(), getSensors(),
+        const [granular, daily, records, outdoor, indoorSensors, outdoorSensors] = await Promise.all([
+            getConsolidated(HISTORY_HOURS), getDaily(), getRecords(), getOutdoor(HISTORY_HOURS), getSensors('arduino'), getSensors('camera')
         ]);
         state.granular = normalise(granular);
         state.daily = normalise(daily);
         state.records = records;
+        state.outdoor = normalise(outdoor);
         state.loadedAt = new Date();
-        fillSensorFilter(sensorFilter, sensors);
+        fillSensorFilter(sensorFilter, indoorSensors);
+        fillSensorFilter(outdoorSensorFilter, outdoorSensors);
     })().finally(() => {
         inFlight = null;
     });
@@ -35,13 +39,19 @@ function load() {
 
 function render() {
     const sensor = sensorFilter.value;
+    const outdoorsensor = outdoorSensorFilter.value;
     const granular = filterBy(state.granular, {sensor, hours: Number(rangeFilter.value)});
+    const outdoor = filterBy(state.outdoor, {sensor: outdoorsensor, hours: Number(rangeFilter.value)});
     const granularGroups = groupBySensor(granular);
+    const outdoorGroups = groupBySensor(outdoor);
     const dailyGroups = groupBySensor(filterBy(state.daily, {sensor}));
 
     lineChart('temps-overview', granularGroups, {field: 'temp', label: 'temp', unit: '°C', minSpan: 10});
     lineChart('humidity-overview', granularGroups, {
         field: 'humidity', label: 'humidity', unit: '%', minSpan: 30, dash: 'dot'
+    });
+    lineChart('outdoor-graph', outdoorGroups, {
+        field: 'temp', label: 'temperature', unit: '°C', minSpan: 10
     });
     rangeChart('daily-graph', dailyGroups, {
         min: 'temp_min', max: 'temp_max', avg: 'temp_avg', label: 'temp', unit: '°C', minSpan: 10
@@ -80,6 +90,7 @@ function rerender() {
 }
 
 sensorFilter.addEventListener('change', rerender);
+outdoorSensorFilter.addEventListener('change', rerender)
 rangeFilter.addEventListener('change', rerender);
 document.getElementById('refresh').addEventListener('click', refresh);
 document.getElementById('logout').addEventListener('click', async () => {
