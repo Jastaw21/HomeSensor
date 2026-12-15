@@ -14,14 +14,12 @@ export function parseUtcTimestamp(timestamp) {
 
 // parse each row's timestamp and sensor name once, up front
 export function normalise(rows) {
-    console.log(rows);
     return rows.map(r => ({
-            ...r,
-            time: parseUtcTimestamp(r.timestamp),
-            sensorId: r.sensor?.id ?? r.sensor_id ?? 0,
-            sensorName: sensorName(r.sensor),
-        }
-    ));
+        ...r,
+        time: parseUtcTimestamp(r.timestamp),
+        sensorId: r.sensor?.id ?? r.sensor_id ?? 0,
+        sensorName: sensorName(r.sensor),
+    }));
 }
 
 // sensor: a sensor name or 'all'; hours: 0 for no time limit
@@ -34,7 +32,6 @@ export function filterBy(rows, {sensor = 'all', hours = 0} = {}) {
 
 // Map of sensor name -> {id, rows}, in first-seen order
 export function groupBySensor(rows) {
-
     const groups = new Map();
     for (const r of rows) {
         if (!groups.has(r.sensorName)) groups.set(r.sensorName, {id: r.sensorId, rows: []});

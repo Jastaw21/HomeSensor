@@ -13,7 +13,6 @@ const sensorFilter = document.getElementById('sensor-filter');
 const rangeFilter = document.getElementById('range-filter');
 const outdoorSensorFilter = document.getElementById('outdoor-filter');
 
-
 const state = {granular: [], daily: [], records: [], outdoor: [], loadedAt: null};
 let inFlight = null;
 
@@ -22,7 +21,7 @@ function load() {
     inFlight ??= (async () => {
         setStatus('Loading...');
         const [granular, daily, records, outdoor, indoorSensors, outdoorSensors] = await Promise.all([
-            getConsolidated(HISTORY_HOURS), getDaily(), getRecords(), getOutdoor(HISTORY_HOURS), getSensors('arduino'), getSensors('camera')
+            getConsolidated(HISTORY_HOURS), getDaily(), getRecords(), getOutdoor(HISTORY_HOURS), getSensors(), getSensors('camera'),
         ]);
         state.granular = normalise(granular);
         state.daily = normalise(daily);
@@ -90,7 +89,7 @@ function rerender() {
 }
 
 sensorFilter.addEventListener('change', rerender);
-outdoorSensorFilter.addEventListener('change', rerender)
+outdoorSensorFilter.addEventListener('change', rerender);
 rangeFilter.addEventListener('change', rerender);
 document.getElementById('refresh').addEventListener('click', refresh);
 document.getElementById('logout').addEventListener('click', async () => {

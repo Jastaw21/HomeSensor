@@ -20,6 +20,8 @@ async function request(url, {params, ...options} = {}) {
 export const getConsolidated = hours => request('/api/data/consol', {params: {hours}});
 export const getDaily = () => request('/api/data/daily');
 export const getRecords = () => request('/api/data/records');
-export const getSensors = sensor_type  => request('/api/data/sensors', {params: {sensor_type}});
-export const getOutdoor = hours  => request('/api/data/outdoor', {params: {hours}});
+// no type: every sensor but the cameras
+export const getSensors = sensor_type => request('/api/data/sensors', sensor_type ? {params: {sensor_type}} : {});
+export const getOutdoor = hours => request('/api/data/outdoor', {params: {hours}});
+
 export const logout = () => fetch('/auth/logout', {method: 'POST'});

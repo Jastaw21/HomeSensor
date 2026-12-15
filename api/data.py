@@ -343,7 +343,12 @@ def get_camera_readings(hours: int = Query(24 * 7, ge=1, le=24 * 366)):
 
 
 @data_router.get("/sensors")
-def get_sensors(sensor_type: str):
+def get_sensors(sensor_type: str | None = None):
+    """Sensors of one type, or with no type given, every sensor but the cameras (indoor sensors have no type)."""
     with SessionLocal() as db:
         results = db.scalars(select(Sensor)).all()
-        return [_sensor_dict(res) for res in results if res.sensor_type == sensor_type]
+        if sensor_type is not None:
+            results = [res for res in results if res.sensor_type == sensor_type]
+        elif HIDE_CAMERAS_FROM_READS:
+            results = [res for res in results if res.sensor_type != CAMERA_TYPE]
+        return [_sensor_dict(res) for res in results]
