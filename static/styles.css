@@ -44,6 +44,9 @@ body {
     display        : flex;
     flex-direction : column;
     min-width      : 0;
+    max-width      : 1400px;
+    margin         : 0 auto;
+    gap            : 0.75rem;
     caret-color    : transparent;
 }
 
@@ -59,42 +62,71 @@ h1 {
     margin-bottom : var(--margin-bottom);
 }
 
-/* Shared textbox styling */
+/* Header */
 
-.textbox {
+.page-header {
+    display         : flex;
+    justify-content : space-between;
+    align-items     : flex-start;
+    gap             : 1rem;
+}
+
+.page-header h1 {
+    margin-bottom : 0.15rem;
+}
+
+/* Stat tiles: latest reading and records */
+
+.stats {
+    display : grid;
+    gap     : 0.5rem;
+}
+
+/* always one row: three short values fit even on a phone */
+.stats-now {
+    grid-template-columns : repeat(3, minmax(0, 1fr));
+}
+
+.stats-records {
+    grid-template-columns : repeat(4, minmax(0, 1fr));
+}
+
+.stat {
     background    : var(--surface);
-    flex          : 1;
-    padding       : 1rem;
-    margin-bottom : var(--margin-bottom);
     border        : 1px solid var(--border);
     border-radius : var(--radius);
+    padding       : 0.75rem 1rem;
     min-width     : 0;
 }
 
-.textbox h1 {
+.stat-label {
+    font-size     : 0.75rem;
+    color         : var(--muted);
+    margin-bottom : 0.2rem;
+}
+
+.stat-value {
+    font-size          : 1.6rem;
+    font-weight        : bold;
+    font-variant-numeric : tabular-nums;
+    white-space        : nowrap;
+    overflow           : hidden;
+    text-overflow      : ellipsis;
+}
+
+.stat-time {
     font-size : 1.1rem;
 }
 
-.textbox p {
-    font-size : 0.75rem;
+.stat .subtitle {
+    margin : 0.2rem 0 0;
 }
 
-/* Flex layout */
-
-.flex-textbox {
-    display         : flex;
-    justify-content : space-evenly;
-    align-items     : center;
-    gap             : 1rem;
-    text-align      : center;
-}
-
-/* Grid layout */
-
-.flex-textbox-grid {
-    display               : grid;
-    grid-template-columns : repeat(2, minmax(0, 1fr));
-    gap                   : 1rem;
+.section-heading {
+    font-size     : 0.85rem;
+    font-weight   : bold;
+    color         : var(--muted);
+    margin-bottom : 0.4rem;
 }
 
 /* High / low colours */
@@ -113,7 +145,6 @@ h1 {
     background    : var(--surface);
     color         : var(--text);
     padding       : 0.6rem;
-    margin-bottom : var(--margin-bottom);
     border        : 1px solid var(--border);
     border-radius : var(--radius);
     min-width     : 0;
@@ -170,7 +201,6 @@ input:focus {
 .filter-row {
     display       : flex;
     gap           : 0.4rem;
-    margin-bottom : var(--margin-bottom);
     flex-wrap     : wrap;
     width         : 100%;
 }
@@ -197,13 +227,6 @@ input:focus {
     color     : var(--muted);
 }
 
-.vertical {
-    border-left : 1px solid var(--border);
-    align-self  : stretch;
-    margin      : 0.05rem 0;
-    cursor      : none;
-}
-
 /* ==========================================================================
    Login Page Styling
    ========================================================================== */
@@ -214,6 +237,8 @@ body.login {
     justify-content : center;
     align-items     : center;
     min-height      : 100vh;
+    max-width       : none;
+    gap             : 0;
     padding         : 1.5rem;
     font-family     : system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     /* faint accent glow behind the card */
@@ -321,13 +346,80 @@ body.login #msg {
     opacity : 0.45;
 }
 
+/* Chart tabs */
+
+.tabs {
+    display       : flex;
+    gap           : 0.25rem;
+    padding       : 0.2rem;
+    margin-bottom : 0.6rem;
+    background    : var(--bg);
+    border-radius : var(--radius);
+}
+
+.tabs button {
+    flex          : 1;
+    border        : none;
+    background    : transparent;
+    padding       : 0.45rem 0.75rem;
+}
+
+.tabs button[aria-selected="true"] {
+    background : var(--active);
+    color      : var(--surface);
+}
+
+.tab-panel[hidden] {
+    display : none;
+}
+
+/* two charts side by side when there's room */
+.chart-grid {
+    display               : grid;
+    grid-template-columns : repeat(auto-fit, minmax(min(100%, 32rem), 1fr));
+    gap                   : 1rem;
+}
+
+.panel-heading {
+    display         : flex;
+    justify-content : space-between;
+    align-items     : center;
+    gap             : 0.5rem;
+    margin-bottom   : 6px;
+}
+
+.panel-heading h2 {
+    margin-bottom : 0;
+}
+
+.panel-heading select {
+    padding   : 0.35rem 0.5rem;
+    font-size : 0.75rem;
+}
+
 /* Plotly's responsive mode sizes the plot to its container, so the container needs a height */
 .chart {
-    height : 450px;
+    height : 380px;
 }
 
 @media (max-width : 600px) {
     .chart {
-        height : 320px;
+        height : 280px;
+    }
+
+    .stats-records {
+        grid-template-columns : repeat(2, minmax(0, 1fr));
+    }
+
+    .stat {
+        padding : 0.6rem 0.75rem;
+    }
+
+    .stat-value {
+        font-size : 1.3rem;
+    }
+
+    .stat-time {
+        font-size : 0.95rem;
     }
 }

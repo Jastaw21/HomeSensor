@@ -12,19 +12,21 @@
 </head>
 <body>
 
-<div>
-    <h1>Home Conditions</h1>
-    <p class="subtitle" id="status">Loading...</p>
+<header class="page-header">
+    <div>
+        <h1>Home Conditions</h1>
+        <p class="subtitle" id="status">Loading...</p>
+    </div>
     <button class="button" id="logout" type="button">Logout</button>
-</div>
+</header>
 
 <!-- Filters -->
 <div class="filter-row">
-    <select id="sensor-filter">
+    <select id="sensor-filter" aria-label="Indoor sensor">
         <option value="all">All sensors</option>
     </select>
 
-    <select id="range-filter">
+    <select id="range-filter" aria-label="Time range">
         <option value="6">Last 6 Hours</option>
         <option value="12">Last 12 Hours</option>
         <option value="24" selected>Last 24 hours</option>
@@ -37,88 +39,88 @@
 </div>
 
 <!-- Current readings -->
-<div class="textbox flex-textbox">
-    <div>
-        <h1 id="timestamp-value"></h1>
-        <p>Time</p>
+<section class="stats stats-now" aria-label="Latest reading">
+    <div class="stat">
+        <p class="stat-label">Temperature</p>
+        <p class="stat-value" id="temp-value"></p>
     </div>
-    <div class="vertical"></div>
-    <div>
-        <h1 id="temp-value"></h1>
-        <p>Temperature</p>
+    <div class="stat">
+        <p class="stat-label">Humidity</p>
+        <p class="stat-value" id="humidity-value"></p>
     </div>
-    <div class="vertical"></div>
+    <div class="stat">
+        <p class="stat-label">Updated</p>
+        <p class="stat-value stat-time" id="timestamp-value"></p>
+    </div>
+</section>
 
-    <div>
-        <h1 id="humidity-value"></h1>
-        <p>Humidity</p>
+<!-- Charts, one tab at a time -->
+<section class="card chart-panel">
+    <div class="tabs" role="tablist" aria-label="Charts">
+        <button type="button" role="tab" id="tab-live" aria-controls="panel-live" aria-selected="true">Live</button>
+        <button type="button" role="tab" id="tab-daily" aria-controls="panel-daily" aria-selected="false">Daily</button>
+        <button type="button" role="tab" id="tab-outdoor" aria-controls="panel-outdoor" aria-selected="false">Outdoor</button>
     </div>
 
-</div>
+    <div class="tab-panel chart-grid" role="tabpanel" id="panel-live" aria-labelledby="tab-live">
+        <div>
+            <h2>Temperature</h2>
+            <div id="temps-overview" class="chart"></div>
+        </div>
+        <div>
+            <h2>Humidity</h2>
+            <div id="humidity-overview" class="chart"></div>
+        </div>
+    </div>
 
-<!-- Charts -->
+    <div class="tab-panel chart-grid" role="tabpanel" id="panel-daily" aria-labelledby="tab-daily" hidden>
+        <div>
+            <h2>Daily temp range</h2>
+            <div id="daily-graph" class="chart"></div>
+        </div>
+        <div>
+            <h2>Daily humidity range</h2>
+            <div id="daily-humidity-graph" class="chart"></div>
+        </div>
+    </div>
 
-<div class="card">
-    <h2>Temps</h2>
-    <div id="temps-overview" class="chart"></div>
-</div>
-
-<div class="card">
-    <h2>Humidity</h2>
-    <div id="humidity-overview" class="chart"></div>
-</div>
-
-
-
-<div class="card">
-    <h2>Daily Temp Range</h2>
-    <div id="daily-graph" class="chart"></div>
-</div>
-
-<div class="card">
-    <h2>Daily Humidity Range</h2>
-    <div id="daily-humidity-graph" class="chart"></div>
-</div>
-
-<div class="filter-row">
-    <select id="outdoor-filter">
-        <option value="all">All sensors</option>
-    </select>
-</div>
-<div class="card">
-    <h2>Outdoor Sensors</h2>
-    <div id = "outdoor-graph" class="chart"></div>
-</div>
+    <div class="tab-panel" role="tabpanel" id="panel-outdoor" aria-labelledby="tab-outdoor" hidden>
+        <div class="panel-heading">
+            <h2>Outdoor (cameras)</h2>
+            <select id="outdoor-filter" aria-label="Outdoor sensor">
+                <option value="all">All sensors</option>
+            </select>
+        </div>
+        <div id="outdoor-graph" class="chart"></div>
+    </div>
+</section>
 
 <!-- Historical records -->
-<div class="textbox flex-textbox-grid">
-
-    <div id="record-high-container">
-        <h1 class="high">High Temp</h1>
-        <h1 id="record-high-value"></h1>
-        <p id="record-ht-date" class="subtitle"></p>
+<section aria-labelledby="records-heading">
+    <h2 class="section-heading" id="records-heading">All-time records</h2>
+    <div class="stats stats-records">
+        <div class="stat" id="record-high-container">
+            <p class="stat-label high">High temp</p>
+            <p class="stat-value" id="record-high-value"></p>
+            <p class="subtitle" id="record-ht-date"></p>
+        </div>
+        <div class="stat" id="record-low-container">
+            <p class="stat-label low">Low temp</p>
+            <p class="stat-value" id="record-low-value"></p>
+            <p class="subtitle" id="record-lt-date"></p>
+        </div>
+        <div class="stat" id="record-high-h-container">
+            <p class="stat-label high">High humidity</p>
+            <p class="stat-value" id="record-high-h-value"></p>
+            <p class="subtitle" id="record-hh-date"></p>
+        </div>
+        <div class="stat" id="record-low-h-container">
+            <p class="stat-label low">Low humidity</p>
+            <p class="stat-value" id="record-low-h-value"></p>
+            <p class="subtitle" id="record-lh-date"></p>
+        </div>
     </div>
-
-    <div id="record-low-container">
-        <h1 class="low">Low Temp</h1>
-        <h1 id="record-low-value"></h1>
-        <p id="record-lt-date" class="subtitle"></p>
-    </div>
-
-    <div id="record-high-h-container">
-        <h1 class="high">High Humidity</h1>
-        <h1 id="record-high-h-value"></h1>
-        <p id="record-hh-date" class="subtitle"></p>
-    </div>
-
-    <div id="record-low-h-container">
-        <h1 class="low">Low Humidity</h1>
-        <h1 id="record-low-h-value"></h1>
-        <p id="record-lh-date" class="subtitle"></p>
-    </div>
-
-</div>
-
+</section>
 
 <script type="module" src="/static/js/dashboard.js"></script>
 

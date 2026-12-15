@@ -88,6 +88,25 @@ function rerender() {
     }
 }
 
+// Chart tabs. Plotly can't measure a hidden chart, so resize a panel's charts when it's shown.
+const TAB_KEY = 'dashboard-tab';
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+
+function showTab(tab) {
+    for (const t of tabs) {
+        const selected = t === tab;
+        t.setAttribute('aria-selected', String(selected));
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
+    }
+    const panel = document.getElementById(tab.getAttribute('aria-controls'));
+    for (const chart of panel.querySelectorAll('.chart.js-plotly-plot')) Plotly.Plots.resize(chart);
+    localStorage.setItem(TAB_KEY, tab.id);
+}
+
+for (const tab of tabs) tab.addEventListener('click', () => showTab(tab));
+const savedTab = tabs.find(t => t.id === localStorage.getItem(TAB_KEY));
+if (savedTab) showTab(savedTab);
+
 sensorFilter.addEventListener('change', rerender);
 outdoorSensorFilter.addEventListener('change', rerender);
 rangeFilter.addEventListener('change', rerender);
