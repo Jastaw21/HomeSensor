@@ -22,6 +22,8 @@ export const getDaily = () => request('/api/data/daily');
 export const getRecords = () => request('/api/data/records');
 // no type: every sensor but the cameras
 export const getSensors = sensor_type => request('/api/data/sensors', sensor_type ? {params: {sensor_type}} : {});
+// mean absolute humidity per sensor per 6h UTC bucket; timestamp is the bucket start
+export const getAbsHumidity = hours => request('/api/data/absolute-humidity', {params: {hours, bucket_hours: 6}});
 export const getOutdoor = hours => request('/api/data/outdoor', {params: {hours}});
 
 export const logout = () => fetch('/auth/logout', {method: 'POST'});

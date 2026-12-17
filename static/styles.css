@@ -403,6 +403,12 @@ body.login #msg {
 }
 
 @media (max-width : 600px) {
+    /* four tabs need to fit a phone width */
+    .tabs button {
+        padding   : 0.45rem 0.3rem;
+        font-size : 0.8rem;
+    }
+
     .chart {
         height : 280px;
     }

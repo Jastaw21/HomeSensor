@@ -1,7 +1,7 @@
 // Dashboard entry point.
 // load() hits the network (start, Refresh button, timer); render() redraws from
 // the cached state, so changing a filter is instant and makes no requests.
-import {AuthError, getConsolidated, getDaily, getOutdoor, getRecords, getSensors, logout} from './api.js';
+import {AuthError, getAbsHumidity, getConsolidated, getDaily, getOutdoor, getRecords, getSensors, logout} from './api.js';
 import {filterBy, groupBySensor, normalise} from './data.js';
 import {lineChart, rangeChart} from './charts.js';
 import {fillSensorFilter, setStatus, updateLatest, updateRecords} from './cards.js';
@@ -13,20 +13,22 @@ const sensorFilter = document.getElementById('sensor-filter');
 const rangeFilter = document.getElementById('range-filter');
 const outdoorSensorFilter = document.getElementById('outdoor-filter');
 
-const state = {granular: [], daily: [], records: [], outdoor: [], loadedAt: null};
+const state = {granular: [], daily: [], records: [], outdoor: [], absHumidity: [], loadedAt: null};
 let inFlight = null;
 
 // overlapping calls share one request, so an older response can't overwrite a newer one
 function load() {
     inFlight ??= (async () => {
         setStatus('Loading...');
-        const [granular, daily, records, outdoor, indoorSensors, outdoorSensors] = await Promise.all([
-            getConsolidated(HISTORY_HOURS), getDaily(), getRecords(), getOutdoor(HISTORY_HOURS), getSensors(), getSensors('camera'),
+        const [granular, daily, records, outdoor, absHumidity, indoorSensors, outdoorSensors] = await Promise.all([
+            getConsolidated(HISTORY_HOURS), getDaily(), getRecords(), getOutdoor(HISTORY_HOURS),
+            getAbsHumidity(HISTORY_HOURS), getSensors(), getSensors('camera'),
         ]);
         state.granular = normalise(granular);
         state.daily = normalise(daily);
         state.records = records;
         state.outdoor = normalise(outdoor);
+        state.absHumidity = normalise(absHumidity);
         state.loadedAt = new Date();
         fillSensorFilter(sensorFilter, indoorSensors);
         fillSensorFilter(outdoorSensorFilter, outdoorSensors);
@@ -48,6 +50,9 @@ function render() {
     lineChart('temps-overview', granularGroups, {field: 'temp', label: 'temp', unit: '°C', minSpan: 10});
     lineChart('humidity-overview', granularGroups, {
         field: 'humidity', label: 'humidity', unit: '%', minSpan: 30, dash: 'dot'
+    });
+    lineChart('abs-humidity-graph', groupBySensor(filterBy(state.absHumidity, {sensor, hours: Number(rangeFilter.value)})), {
+        field: 'abs_humidity', label: 'abs humidity', unit: ' g/m³', minSpan: 4, markers: true
     });
     lineChart('outdoor-graph', outdoorGroups, {
         field: 'temp', label: 'temperature', unit: '°C', minSpan: 10
