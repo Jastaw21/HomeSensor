@@ -237,6 +237,7 @@ body.login {
     justify-content : center;
     align-items     : center;
     min-height      : 100vh;
+    min-height      : 100dvh;   /* phones: ignore the address bar */
     max-width       : none;
     gap             : 0;
     padding         : 1.5rem;
@@ -284,7 +285,7 @@ body.login label {
 body.login input {
     width         : 100%;
     padding       : 0.65rem 0.85rem;
-    font-size     : 0.95rem;
+    font-size     : 1rem;   /* under 16px makes iOS zoom in on focus */
     border-radius : 8px;
     background    : var(--bg);
     transition    : border-color 0.15s ease, box-shadow 0.15s ease;
@@ -403,6 +404,14 @@ body.login #msg {
 }
 
 @media (max-width : 600px) {
+    body.login {
+        padding : 1rem;
+    }
+
+    body.login .card {
+        padding : 1.5rem 1.25rem 1.25rem;
+    }
+
     /* four tabs need to fit a phone width */
     .tabs button {
         padding   : 0.45rem 0.3rem;

@@ -6,7 +6,7 @@ import {filterBy, groupBySensor, normalise} from './data.js';
 import {lineChart, rangeChart} from './charts.js';
 import {fillSensorFilter, setStatus, updateLatest, updateRecords} from './cards.js';
 
-const HISTORY_HOURS = 8735;          // ~a year, the most the range filter can show
+const HISTORY_HOURS = 168;           // 7 days, the most the range filter can show; the Daily tab covers longer
 const REFRESH_MS = 5 * 60_000;
 
 const sensorFilter = document.getElementById('sensor-filter');
@@ -51,7 +51,8 @@ function render() {
     lineChart('humidity-overview', granularGroups, {
         field: 'humidity', label: 'humidity', unit: '%', minSpan: 30, dash: 'dot'
     });
-    lineChart('abs-humidity-graph', groupBySensor(filterBy(state.absHumidity, {sensor, hours: Number(rangeFilter.value)})), {
+    // always the full 7 days: 6-hour points over a 12-hour range would be one or two dots
+    lineChart('abs-humidity-graph', groupBySensor(filterBy(state.absHumidity, {sensor})), {
         field: 'abs_humidity', label: 'abs humidity', unit: ' g/m³', minSpan: 4, markers: true
     });
     lineChart('outdoor-graph', outdoorGroups, {
