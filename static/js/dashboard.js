@@ -4,13 +4,14 @@
 // The exception is the Live charts: the server averages them into buckets sized for
 // the time range, so each range is fetched the first time it's picked, then cached until the next load().
 import {AuthError, getAbsHumidity, getConsolidated, getDaily, getOutdoor, getRecords, getSensors, logout} from './api.js';
-import {filterBy, groupBySensor, normalise} from './data.js';
+import {filterBy, groupBySensor, normalise, spanDays, weeklyRanges} from './data.js';
 import {lineChart, rangeChart} from './charts.js';
 import {fillSensorFilter, setStatus, updateLatest, updateRecords} from './cards.js';
 
 const HISTORY_HOURS = 168;           // 7 days, the most the range filter can show; the Daily tab covers longer
 const RECENT_HOURS = 24;             // for the latest-reading cards; short enough that the server sends raw readings
 const REFRESH_MS = 5 * 60_000;
+const WEEKLY_AFTER_DAYS = 90;        // Daily tab: one point per week once it covers more than this
 
 const sensorFilter = document.getElementById('sensor-filter');
 const rangeFilter = document.getElementById('range-filter');
@@ -68,7 +69,11 @@ async function render() {
     const outdoor = filterBy(state.outdoor, {sensor: outdoorsensor, hours});
     const granularGroups = groupBySensor(granular);
     const outdoorGroups = groupBySensor(outdoor);
-    const dailyGroups = groupBySensor(filterBy(state.daily, {sensor}));
+    const daily = filterBy(state.daily, {sensor});
+    const weekly = spanDays(daily) > WEEKLY_AFTER_DAYS;
+    const dailyGroups = groupBySensor(weekly ? weeklyRanges(daily) : daily);
+    const period = {tickformat: '%d %b', hoverformat: weekly ? 'w/c %a %d %b %Y' : '%a %d %b %Y'};
+    for (const el of document.querySelectorAll('#panel-daily .period')) el.textContent = weekly ? 'weekly' : 'daily';
 
     lineChart('temps-overview', granularGroups, {field: 'temp', label: 'temp', unit: '°C', minSpan: 10});
     lineChart('humidity-overview', granularGroups, {
@@ -82,14 +87,14 @@ async function render() {
         field: 'temp', label: 'temperature', unit: '°C', minSpan: 10
     });
     rangeChart('daily-graph', dailyGroups, {
-        min: 'temp_min', max: 'temp_max', avg: 'temp_avg', label: 'temp', unit: '°C', minSpan: 10
+        min: 'temp_min', max: 'temp_max', avg: 'temp_avg', label: 'temp', unit: '°C', minSpan: 10, xaxis: period
     });
     rangeChart('daily-humidity-graph', dailyGroups, {
-        min: 'humidity_min', max: 'humidity_max', avg: 'humidity_avg', label: 'humidity', unit: '%', minSpan: 30
+        min: 'humidity_min', max: 'humidity_max', avg: 'humidity_avg', label: 'humidity', unit: '%', minSpan: 30, xaxis: period
     });
     rangeChart('daily-abs-humidity-graph', dailyGroups, {
         min: 'abs_humidity_min', max: 'abs_humidity_max', avg: 'abs_humidity_avg',
-        label: 'abs humidity', unit: ' g/m³', minSpan: 4
+        label: 'abs humidity', unit: ' g/m³', minSpan: 4, xaxis: period
     });
 
     updateLatest(filterBy(state.recent, {sensor}));

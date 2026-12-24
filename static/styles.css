@@ -389,6 +389,14 @@ body.login #msg {
     margin-bottom   : 6px;
 }
 
+/* "daily" / "weekly" after a chart title */
+h2 .period {
+    margin-left : 0.35rem;
+    color       : var(--muted);
+    font-size   : 0.8em;
+    font-weight : normal;
+}
+
 .panel-heading h2 {
     margin-bottom : 0;
 }

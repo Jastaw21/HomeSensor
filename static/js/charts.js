@@ -54,9 +54,10 @@ export function axisRange(values, minSpan) {
 // null breaks the line (Plotly doesn't join across nulls unless told to)
 const value = (row, field) => (row.gap ? null : row[field]);
 
-// yValues: an array of arrays (one per trace)
-function draw(elementId, traces, yValues, minSpan) {
+// yValues: an array of arrays (one per trace); xaxis: overrides for the x axis layout
+function draw(elementId, traces, yValues, minSpan, xaxis = {}) {
     const layout = structuredClone(LAYOUT_BASE);
+    Object.assign(layout.xaxis, xaxis);
     const range = axisRange(yValues.flat(), minSpan);
     if (range) layout.yaxis.range = range;
     // react updates the existing plot in place, rather than tearing it down
@@ -102,8 +103,8 @@ function bandOutline(x, lows, highs) {
 }
 
 // a shaded min-max band plus an average line per sensor
-// options: {min, max, avg, label, unit, minSpan}
-export function rangeChart(elementId, groups, {min, max, avg, label, unit, minSpan}) {
+// options: {min, max, avg, label, unit, minSpan, xaxis}
+export function rangeChart(elementId, groups, {min, max, avg, label, unit, minSpan, xaxis}) {
     const traces = [];
     const yValues = [];
 
@@ -127,5 +128,5 @@ export function rangeChart(elementId, groups, {min, max, avg, label, unit, minSp
             },
         );
     }
-    draw(elementId, traces, yValues, minSpan);
+    draw(elementId, traces, yValues, minSpan, xaxis);
 }

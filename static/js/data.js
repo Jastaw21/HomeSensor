@@ -80,3 +80,46 @@ export function withGaps(rows) {
     }
     return out;
 }
+
+const DAY_MS = 86_400_000;
+
+// days between the oldest and newest row
+export function spanDays(rows) {
+    const e = extent(rows.map(r => r.time?.getTime()));
+    return e ? (e[1] - e[0]) / DAY_MS : 0;
+}
+
+// Monday 00:00 UTC of the week `date` is in
+function weekStart(date) {
+    const day = Math.floor(date.getTime() / DAY_MS);   // days since 1 Jan 1970, a Thursday
+    return new Date((day - (day + 3) % 7) * DAY_MS);
+}
+
+const COMBINE = {
+    min: values => Math.min(...values),
+    max: values => Math.max(...values),
+    avg: values => values.reduce((a, b) => a + b, 0) / values.length,
+};
+
+// Daily range rows to one row per sensor per week (Monday-Sunday, UTC): for every field ending
+// in _min, _max or _avg, the week's lowest min, highest max and mean of the daily averages.
+// Missing values are skipped; time is the start of the week.
+export function weeklyRanges(rows) {
+    const weeks = new Map();
+    for (const r of rows) {
+        const time = weekStart(r.time);
+        const key = `${r.sensorId}|${time.getTime()}`;
+        if (!weeks.has(key)) weeks.set(key, {base: r, time, days: []});
+        weeks.get(key).days.push(r);
+    }
+    return [...weeks.values()].map(({base, time, days}) => {
+        const week = {sensor: base.sensor, sensorId: base.sensorId, sensorName: base.sensorName, time, days: days.length};
+        for (const field of Object.keys(base)) {
+            const kind = field.match(/_(min|max|avg)$/)?.[1];
+            if (!kind) continue;
+            const values = days.map(d => d[field]).filter(Number.isFinite);
+            week[field] = values.length ? COMBINE[kind](values) : null;
+        }
+        return week;
+    });
+}
