@@ -58,6 +58,10 @@ function render() {
     rangeChart('daily-humidity-graph', dailyGroups, {
         min: 'humidity_min', max: 'humidity_max', avg: 'humidity_avg', label: 'humidity', unit: '%', minSpan: 30
     });
+    rangeChart('daily-abs-humidity-graph', dailyGroups, {
+        min: 'abs_humidity_min', max: 'abs_humidity_max', avg: 'abs_humidity_avg',
+        label: 'abs humidity', unit: ' g/m³', minSpan: 4
+    });
 
     updateLatest(granular);
     updateRecords(state.records);

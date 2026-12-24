@@ -94,6 +94,30 @@ def get_hourly_readings():
         return results
 
 
+def _daily_abs_humidity(db, since) -> dict[tuple[str, int], tuple[float, float, float]]:
+    """(min, max, avg) absolute humidity in g/m³ per (day 'YYYY-MM-DD', sensor_id), from `since` on.
+
+    Absolute humidity depends on temp and humidity together, so it can't be made from the daily
+    min/max columns. Instead convert each hour's (calibrated) averages, then take the day's spread of those.
+    """
+    rows = db.execute(
+        text(
+            "SELECT timestamp, sensor_id, temp_avg, humidity_avg FROM hourly_data "
+            f"WHERE timestamp >= :since AND {VISIBLE_SENSORS}"
+        ),  # type: ignore
+        {"since": since},
+    )
+    corrections: dict[int, tuple[float, float]] = {}  # per sensor; looking it up per row is slow
+    by_day: dict[tuple[str, int], list[float]] = {}
+    for r in rows:
+        if r.sensor_id not in corrections:
+            corrections[r.sensor_id] = _corrections(_get_sensor(db, r.sensor_id))
+        temp_correction, humidity_correction = corrections[r.sensor_id]
+        value = rh_to_abs_humidity(r.temp_avg + temp_correction, r.humidity_avg + humidity_correction)
+        by_day.setdefault((str(r.timestamp)[:10], r.sensor_id), []).append(value)
+    return {key: (min(v), max(v), sum(v) / len(v)) for key, v in by_day.items()}
+
+
 # noinspection PyUnresolvedReferences
 @data_router.get("/daily")
 def get_daily_readings():
@@ -106,10 +130,14 @@ def get_daily_readings():
             .order_by(col(DailyReading.timestamp).desc())
             .limit(int(row_number))
         ).scalars().all()
+        oldest_day = readings[-1].timestamp.strftime("%Y-%m-%d") if readings else None
+        abs_humidity = _daily_abs_humidity(db, oldest_day) if readings else {}
         results = []
         for r in readings:
             sensor = _get_sensor(db, r.sensor_id)
             temp_correction, humidity_correction = _corrections(sensor)
+            ah_min, ah_max, ah_avg = abs_humidity.get((r.timestamp.strftime("%Y-%m-%d"), r.sensor_id),
+                                                      (None, None, None))
             results.append({
                 "timestamp": r.timestamp,
                 "temp_avg": r.temp_avg + temp_correction,
@@ -118,6 +146,9 @@ def get_daily_readings():
                 "humidity_avg": r.humidity_avg + humidity_correction,
                 "humidity_min": r.humidity_min + humidity_correction,
                 "humidity_max": r.humidity_max + humidity_correction,
+                "abs_humidity_avg": ah_avg,
+                "abs_humidity_min": ah_min,
+                "abs_humidity_max": ah_max,
                 "sensor": _sensor_dict(sensor)
             })
 
