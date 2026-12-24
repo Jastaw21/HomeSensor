@@ -1,6 +1,6 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 
 from api.abs_humidity import rh_to_abs_humidity
 from api.device_auth import get_current_device
@@ -201,72 +201,86 @@ def get_absolute_humidity_readings():
     return results
 
 
-# lookup dict for hours ago, to granularity of data to retrieve
-HISTORY_DATA_STEPS = [
-    {24: "full"},
-    {24 * 7: "hourly"}
-]
+# Bucket sizes for /consol, smallest first. 0 = raw readings (one every ~5 minutes).
+BUCKET_MINUTES = [0, 15, 30, 60, 3 * 60, 6 * 60, 12 * 60, 24 * 60]
+RAW_READING_MINUTES = 5
+MAX_POINTS_PER_SENSOR = 600  # plenty for a chart a few hundred pixels wide
+RAW_HOURS = 24  # hourly_data lags the raw readings by up to ~2h, so use raw for the most recent day
+
+
+def bucket_minutes_for(hours: int) -> int:
+    """The smallest bucket that keeps a chart of `hours` under MAX_POINTS_PER_SENSOR points per sensor.
+
+    6h-48h stays raw, 7 days is 30 min, a month 3h, a year 1 day.
+    """
+    for minutes in BUCKET_MINUTES:
+        if hours * 60 / (minutes or RAW_READING_MINUTES) <= MAX_POINTS_PER_SENSOR:
+            return minutes
+    return BUCKET_MINUTES[-1]
+
+
+def _sql_time(epoch_seconds: int) -> str:
+    """Epoch seconds as a timestamp string that compares correctly with the stored (naive UTC) ones."""
+    return datetime.fromtimestamp(epoch_seconds, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
 
 # noinspection PyUnresolvedReferences
 @data_router.get("/consol")
-def get_scaled_data(hours: int):
-    granular_hours_to_retrieve = min(24, hours)
-    remaining_hourly_hours_to_retrieve = hours - granular_hours_to_retrieve
+def get_scaled_data(response: Response, hours: int = Query(ge=1, le=24 * 366)):
+    """Average temp and humidity per sensor over the last `hours`, in buckets sized for the time span.
+
+    Each row's timestamp is the start of its bucket (or the reading's own time when raw).
+    The bucket size is sent in the X-Bucket-Minutes header.
+    """
+    bucket_minutes = bucket_minutes_for(hours)
+    response.headers["X-Bucket-Minutes"] = str(bucket_minutes)
+    now = int(utc_now().replace(tzinfo=timezone.utc).timestamp())
+
+    if bucket_minutes == 0:
+        query = (
+            "SELECT timestamp, sensor_id, temp, humidity FROM sensorreading "
+            f"WHERE timestamp >= :start AND {VISIBLE_SENSORS} "
+            "ORDER BY timestamp DESC"
+        )
+        params = {"start": _sql_time(now - hours * 3600)}
+    else:
+        bucket = bucket_minutes * 60
+
+        def align(t):  # down to a bucket boundary, so no bucket is half one source, half the other
+            return t // bucket * bucket
+
+        # buckets of an hour or more can use hourly_data for anything older than RAW_HOURS
+        cutoff = align(now - RAW_HOURS * 3600) if bucket_minutes >= 60 else 0
+        query = (
+            "WITH points AS ("
+            " SELECT timestamp, sensor_id, temp_avg AS temp, humidity_avg AS humidity FROM hourly_data"
+            " WHERE timestamp >= :start AND timestamp < :cutoff"
+            " UNION ALL"
+            " SELECT timestamp, COALESCE(sensor_id, 1), temp, humidity FROM sensorreading"
+            " WHERE timestamp >= :start AND timestamp >= :cutoff"
+            ") "
+            "SELECT datetime(CAST(strftime('%s', timestamp) AS INTEGER) / :bucket * :bucket, 'unixepoch')"
+            " AS timestamp, sensor_id, AVG(temp) AS temp, AVG(humidity) AS humidity "
+            f"FROM points WHERE {VISIBLE_SENSORS} "
+            "GROUP BY 1, sensor_id ORDER BY 1 DESC"
+        )
+        params = {"start": _sql_time(align(now - hours * 3600)), "cutoff": _sql_time(cutoff), "bucket": bucket}
 
     with SessionLocal() as db:
-        full_granular_readings = db.execute(
-            text(
-                "SELECT * "
-                "FROM sensorreading "
-                f"WHERE timestamp >= datetime('now', '-{granular_hours_to_retrieve} hour') "
-                f"AND {VISIBLE_SENSORS} "
-                "ORDER BY timestamp DESC "
-            )  # type: ignore
-        )  # type: ignore
-
-        hourly_readings = db.execute(
-            text(
-                "SELECT temp_avg as temp, "
-                "humidity_avg as humidity, "
-                "timestamp, "
-                "sensor_id "
-                "FROM hourly_data "
-                f"WHERE timestamp < datetime('now', '-{granular_hours_to_retrieve} hour') "
-                "AND timestamp >= datetime("
-                f"'now', '-{granular_hours_to_retrieve + remaining_hourly_hours_to_retrieve} hour') "
-                f"AND {VISIBLE_SENSORS} "
-                "ORDER BY timestamp desc"
-
-            )  # type: ignore
-        )
-
+        sensors: dict[int | None, Sensor | None] = {}  # looking the sensor up per row is slow
         results = []
-        for reading in hourly_readings:
-            sensor = _get_sensor(db, reading.sensor_id)
+        for r in db.execute(text(query), params):  # type: ignore
+            if r.sensor_id not in sensors:
+                sensors[r.sensor_id] = _get_sensor(db, r.sensor_id)
+            sensor = sensors[r.sensor_id]
             temp_correction, humidity_correction = _corrections(sensor)
             results.append({
-                "temp": reading.temp + temp_correction,
-                "humidity": reading.humidity + humidity_correction,
-                "timestamp": reading.timestamp,
-                "sensor_id": reading.sensor_id,
+                "temp": r.temp + temp_correction,
+                "humidity": r.humidity + humidity_correction,
+                "timestamp": r.timestamp,
+                "sensor_id": r.sensor_id,
                 "sensor": _sensor_dict(sensor)
             })
-
-        for reading in full_granular_readings:
-            sensor = _get_sensor(db, reading.sensor_id)
-            temp_correction, humidity_correction = _corrections(sensor)
-            results.append({
-                "temp": reading.temp + temp_correction,
-                "humidity": reading.humidity + humidity_correction,
-                "timestamp": reading.timestamp,
-                "sensor_id": reading.sensor_id,
-                "sensor": _sensor_dict(sensor)
-            }
-            )
-
-        results.sort(key=lambda x: x["timestamp"], reverse=True)
-
         return results
 
 

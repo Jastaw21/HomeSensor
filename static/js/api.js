@@ -16,7 +16,7 @@ async function request(url, {params, ...options} = {}) {
     return res.json();
 }
 
-// granular readings for the last 24h, hourly averages before that
+// readings for the last `hours`, averaged into buckets sized for that span (raw up to 2 days)
 export const getConsolidated = hours => request('/api/data/consol', {params: {hours}});
 export const getDaily = () => request('/api/data/daily');
 export const getRecords = () => request('/api/data/records');

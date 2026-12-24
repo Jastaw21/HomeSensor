@@ -1,29 +1,37 @@
 // Dashboard entry point.
 // load() hits the network (start, Refresh button, timer); render() redraws from
 // the cached state, so changing a filter is instant and makes no requests.
+// The exception is the Live charts: the server averages them into buckets sized for
+// the time range, so each range is fetched the first time it's picked, then cached until the next load().
 import {AuthError, getConsolidated, getDaily, getOutdoor, getRecords, getSensors, logout} from './api.js';
 import {filterBy, groupBySensor, normalise} from './data.js';
 import {lineChart, rangeChart} from './charts.js';
 import {fillSensorFilter, setStatus, updateLatest, updateRecords} from './cards.js';
 
-const HISTORY_HOURS = 8735;          // ~a year, the most the range filter can show
+const HISTORY_HOURS = 8735;          // ~a year, what 'All time' asks for
+const RECENT_HOURS = 24;             // for the latest-reading cards; short enough that the server sends raw readings
 const REFRESH_MS = 5 * 60_000;
 
 const sensorFilter = document.getElementById('sensor-filter');
 const rangeFilter = document.getElementById('range-filter');
 const outdoorSensorFilter = document.getElementById('outdoor-filter');
 
-const state = {granular: [], daily: [], records: [], outdoor: [], loadedAt: null};
+const state = {
+    recent: [], daily: [], records: [], outdoor: [], loadedAt: null,
+    live: new Map(),                 // range hours -> promise of the Live charts' rows
+};
 let inFlight = null;
 
 // overlapping calls share one request, so an older response can't overwrite a newer one
 function load() {
     inFlight ??= (async () => {
         setStatus('Loading...');
-        const [granular, daily, records, outdoor, indoorSensors, outdoorSensors] = await Promise.all([
-            getConsolidated(HISTORY_HOURS), getDaily(), getRecords(), getOutdoor(HISTORY_HOURS), getSensors(), getSensors('camera'),
+        state.live.clear();
+        const [recent, daily, records, outdoor, indoorSensors, outdoorSensors] = await Promise.all([
+            liveRows(RECENT_HOURS), getDaily(), getRecords(), getOutdoor(HISTORY_HOURS), getSensors(), getSensors('camera'),
+            liveRows(rangeHours()),
         ]);
-        state.granular = normalise(granular);
+        state.recent = recent;
         state.daily = normalise(daily);
         state.records = records;
         state.outdoor = normalise(outdoor);
@@ -36,11 +44,26 @@ function load() {
     return inFlight;
 }
 
-function render() {
+const rangeHours = () => Number(rangeFilter.value);   // 0 = all time
+
+// the Live charts' rows for a range; overlapping calls share one request
+function liveRows(hours) {
+    if (!state.live.has(hours)) {
+        const rows = getConsolidated(hours || HISTORY_HOURS).then(normalise);
+        rows.catch(() => state.live.delete(hours));   // don't cache a failure
+        state.live.set(hours, rows);
+    }
+    return state.live.get(hours);
+}
+
+async function render() {
     const sensor = sensorFilter.value;
     const outdoorsensor = outdoorSensorFilter.value;
-    const granular = filterBy(state.granular, {sensor, hours: Number(rangeFilter.value)});
-    const outdoor = filterBy(state.outdoor, {sensor: outdoorsensor, hours: Number(rangeFilter.value)});
+    const hours = rangeHours();
+    const live = await liveRows(hours);
+    if (hours !== rangeHours()) return;  // the range changed while fetching; that change renders instead
+    const granular = filterBy(live, {sensor, hours});
+    const outdoor = filterBy(state.outdoor, {sensor: outdoorsensor, hours});
     const granularGroups = groupBySensor(granular);
     const outdoorGroups = groupBySensor(outdoor);
     const dailyGroups = groupBySensor(filterBy(state.daily, {sensor}));
@@ -63,7 +86,7 @@ function render() {
         label: 'abs humidity', unit: ' g/m³', minSpan: 4
     });
 
-    updateLatest(granular);
+    updateLatest(filterBy(state.recent, {sensor}));
     updateRecords(state.records);
     setStatus(`${granular.length} readings · updated ${state.loadedAt.toLocaleTimeString()}`);
 }
@@ -77,16 +100,16 @@ function showError(err) {
 async function refresh() {
     try {
         await load();
-        render();
+        await render();
     } catch (err) {
         showError(err);
     }
 }
 
-function rerender() {
+async function rerender() {
     if (!state.loadedAt) return;            // nothing loaded yet; load() will render
     try {
-        render();
+        await render();
     } catch (err) {
         showError(err);
     }
