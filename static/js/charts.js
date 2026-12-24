@@ -64,8 +64,8 @@ function draw(elementId, traces, yValues, minSpan) {
 }
 
 // one line per sensor
-// options: {field, label, unit, minSpan, dash}
-export function lineChart(elementId, groups, {field, label, unit, minSpan, dash}) {
+// options: {field, label, unit, minSpan, dash, markers}
+export function lineChart(elementId, groups, {field, label, unit, minSpan, dash, markers = false}) {
     const traces = [];
     const yValues = [];
 
@@ -75,7 +75,8 @@ export function lineChart(elementId, groups, {field, label, unit, minSpan, dash}
         yValues.push(y);
         traces.push({
             x: rows.map(r => r.time), y, name: `${name} ${label}`,
-            mode: 'lines', line: {color: colourFor(g.id), width: 2, dash},
+            mode: markers ? 'lines+markers' : 'lines', line: {color: colourFor(g.id), width: 2, dash},
+            marker: {size: 5},
             hovertemplate: `%{y:.1f}${unit}`
         });
     }

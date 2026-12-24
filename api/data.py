@@ -1,6 +1,7 @@
+from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from api.abs_humidity import rh_to_abs_humidity
 from api.device_auth import get_current_device
@@ -182,21 +183,53 @@ def get_granular_readings():
 
 
 @data_router.get("/absolute-humidity")
-def get_absolute_humidity_readings():
-    raw = get_granular_readings()
-    results = []
-    for r in raw:
-        results.append(
-            {
-                "id": r["id"],
-                "temp": r["temp"],
-                "abs_humidity": rh_to_abs_humidity(r["temp"], r["humidity"]),
-                "timestamp": r["timestamp"],
-                "sensor_id": r["sensor_id"],
-                "sensor": r["sensor"]
-            }
+def get_absolute_humidity_readings(
+        hours: int = Query(24 * 7, ge=1, le=24 * 366),
+        bucket_hours: int = Query(6, ge=1, le=24),
+):
+    """Mean absolute humidity (g/m³) per sensor, in fixed UTC buckets of bucket_hours (00:00, 06:00, ... for 6).
+
+    Worked out from every raw reading, after calibration, rather than from averaged temp and humidity.
+    timestamp is the start of the bucket; the newest bucket may still be filling.
+    """
+    if 24 % bucket_hours:
+        raise HTTPException(422, "bucket_hours must divide 24")
+
+    with SessionLocal() as db:
+        rows = db.execute(
+            text(
+                "SELECT strftime('%Y-%m-%d ', timestamp) "
+                "|| printf('%02d', CAST(strftime('%H', timestamp) AS INTEGER) / :bucket * :bucket) "
+                "|| ':00:00' AS bucket, "
+                "sensor_id, temp, humidity "
+                "FROM sensorreading "
+                "WHERE timestamp >= datetime('now', :since) "
+                f"AND {VISIBLE_SENSORS}"
+            ),
+            {"bucket": bucket_hours, "since": f"-{hours} hours"},
         )
-    return results
+
+        # (bucket, sensor_id) -> [sum, count]
+        totals: dict[tuple[str, int | None], list] = defaultdict(lambda: [0.0, 0])
+        corrections = {}
+        for bucket, sensor_id, temp, humidity in rows:
+            if sensor_id not in corrections:
+                corrections[sensor_id] = _corrections(_get_sensor(db, sensor_id))
+            temp_correction, humidity_correction = corrections[sensor_id]
+            total = totals[(bucket, sensor_id)]
+            total[0] += rh_to_abs_humidity(temp + temp_correction, humidity + humidity_correction)
+            total[1] += 1
+
+        return [
+            {
+                "timestamp": bucket,
+                "abs_humidity": total / count,
+                "count": count,
+                "sensor_id": sensor_id,
+                "sensor": _sensor_dict(_get_sensor(db, sensor_id)),
+            }
+            for (bucket, sensor_id), (total, count) in sorted(totals.items(), key=lambda kv: kv[0][0])
+        ]
 
 
 # Bucket sizes for /consol, smallest first. 0 = raw readings (one every ~5 minutes).

@@ -27,12 +27,11 @@
     </select>
 
     <select id="range-filter" aria-label="Time range">
-        <option value="6">Last 6 Hours</option>
-        <option value="12">Last 12 Hours</option>
-        <option value="24" selected>Last 24 hours</option>
+        <option value="6">Last 6 hours</option>
+        <option value="12" selected>Last 12 hours</option>
+        <option value="24">Last 24 hours</option>
         <option value="48">Last 2 days</option>
         <option value="168">Last 7 days</option>
-        <option value="0">All time</option>
     </select>
 
     <button id="refresh" type="button">Refresh</button>
@@ -60,6 +59,7 @@
         <button type="button" role="tab" id="tab-live" aria-controls="panel-live" aria-selected="true">Live</button>
         <button type="button" role="tab" id="tab-daily" aria-controls="panel-daily" aria-selected="false">Daily</button>
         <button type="button" role="tab" id="tab-outdoor" aria-controls="panel-outdoor" aria-selected="false">Outdoor</button>
+        <button type="button" role="tab" id="tab-abs" aria-controls="panel-abs" aria-selected="false" title="Absolute humidity">Abs hum</button>
     </div>
 
     <div class="tab-panel chart-grid" role="tabpanel" id="panel-live" aria-labelledby="tab-live">
@@ -96,6 +96,11 @@
             </select>
         </div>
         <div id="outdoor-graph" class="chart"></div>
+    </div>
+
+    <div class="tab-panel" role="tabpanel" id="panel-abs" aria-labelledby="tab-abs" hidden>
+        <h2>Absolute humidity (6-hour average, g/m³)</h2>
+        <div id="abs-humidity-graph" class="chart"></div>
     </div>
 </section>
 

@@ -3,12 +3,12 @@
 // the cached state, so changing a filter is instant and makes no requests.
 // The exception is the Live charts: the server averages them into buckets sized for
 // the time range, so each range is fetched the first time it's picked, then cached until the next load().
-import {AuthError, getConsolidated, getDaily, getOutdoor, getRecords, getSensors, logout} from './api.js';
+import {AuthError, getAbsHumidity, getConsolidated, getDaily, getOutdoor, getRecords, getSensors, logout} from './api.js';
 import {filterBy, groupBySensor, normalise} from './data.js';
 import {lineChart, rangeChart} from './charts.js';
 import {fillSensorFilter, setStatus, updateLatest, updateRecords} from './cards.js';
 
-const HISTORY_HOURS = 8735;          // ~a year, what 'All time' asks for
+const HISTORY_HOURS = 168;           // 7 days, the most the range filter can show; the Daily tab covers longer
 const RECENT_HOURS = 24;             // for the latest-reading cards; short enough that the server sends raw readings
 const REFRESH_MS = 5 * 60_000;
 
@@ -17,7 +17,7 @@ const rangeFilter = document.getElementById('range-filter');
 const outdoorSensorFilter = document.getElementById('outdoor-filter');
 
 const state = {
-    recent: [], daily: [], records: [], outdoor: [], loadedAt: null,
+    recent: [], daily: [], records: [], outdoor: [], absHumidity: [], loadedAt: null,
     live: new Map(),                 // range hours -> promise of the Live charts' rows
 };
 let inFlight = null;
@@ -27,14 +27,16 @@ function load() {
     inFlight ??= (async () => {
         setStatus('Loading...');
         state.live.clear();
-        const [recent, daily, records, outdoor, indoorSensors, outdoorSensors] = await Promise.all([
-            liveRows(RECENT_HOURS), getDaily(), getRecords(), getOutdoor(HISTORY_HOURS), getSensors(), getSensors('camera'),
+        const [recent, daily, records, outdoor, absHumidity, indoorSensors, outdoorSensors] = await Promise.all([
+            liveRows(RECENT_HOURS), getDaily(), getRecords(), getOutdoor(HISTORY_HOURS),
+            getAbsHumidity(HISTORY_HOURS), getSensors(), getSensors('camera'),
             liveRows(rangeHours()),
         ]);
         state.recent = recent;
         state.daily = normalise(daily);
         state.records = records;
         state.outdoor = normalise(outdoor);
+        state.absHumidity = normalise(absHumidity);
         state.loadedAt = new Date();
         fillSensorFilter(sensorFilter, indoorSensors);
         fillSensorFilter(outdoorSensorFilter, outdoorSensors);
@@ -44,7 +46,7 @@ function load() {
     return inFlight;
 }
 
-const rangeHours = () => Number(rangeFilter.value);   // 0 = all time
+const rangeHours = () => Number(rangeFilter.value);
 
 // the Live charts' rows for a range; overlapping calls share one request
 function liveRows(hours) {
@@ -71,6 +73,10 @@ async function render() {
     lineChart('temps-overview', granularGroups, {field: 'temp', label: 'temp', unit: '°C', minSpan: 10});
     lineChart('humidity-overview', granularGroups, {
         field: 'humidity', label: 'humidity', unit: '%', minSpan: 30, dash: 'dot'
+    });
+    // always the full 7 days: 6-hour points over a 12-hour range would be one or two dots
+    lineChart('abs-humidity-graph', groupBySensor(filterBy(state.absHumidity, {sensor})), {
+        field: 'abs_humidity', label: 'abs humidity', unit: ' g/m³', minSpan: 4, markers: true
     });
     lineChart('outdoor-graph', outdoorGroups, {
         field: 'temp', label: 'temperature', unit: '°C', minSpan: 10
