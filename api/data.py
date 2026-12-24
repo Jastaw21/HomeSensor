@@ -121,14 +121,12 @@ def _daily_abs_humidity(db, since) -> dict[tuple[str, int], tuple[float, float, 
 # noinspection PyUnresolvedReferences
 @data_router.get("/daily")
 def get_daily_readings():
-    row_number = 364
-
+    """Every day on record (a few hundred rows a year per sensor)"""
     with SessionLocal() as db:
         readings = db.execute(
             select(DailyReading)
             .where(text(VISIBLE_SENSORS))
             .order_by(col(DailyReading.timestamp).desc())
-            .limit(int(row_number))
         ).scalars().all()
         oldest_day = readings[-1].timestamp.strftime("%Y-%m-%d") if readings else None
         abs_humidity = _daily_abs_humidity(db, oldest_day) if readings else {}

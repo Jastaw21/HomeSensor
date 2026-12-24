@@ -51,3 +51,15 @@ def test_daily_abs_humidity_without_hourly_data(logged_in, db):
     [row] = logged_in.get("/api/data/daily").json()
 
     assert row["abs_humidity_avg"] is None
+
+
+def test_daily_returns_all_time(logged_in, db):
+    """No row limit: two sensors for a year used to be cut to the last ~6 months"""
+    from datetime import timedelta
+    db.add(Sensor(id=2, name="Other", temp_calibration=0, humidity_calibration=0))
+    db.add_all([DailyReading(timestamp=DAY - timedelta(days=d), sensor_id=s, temp_avg=15, temp_min=15, temp_max=15,
+                             humidity_avg=60, humidity_min=60, humidity_max=60)
+                for d in range(365) for s in (1, 2)])
+    db.commit()
+
+    assert len(logged_in.get("/api/data/daily").json()) == 730

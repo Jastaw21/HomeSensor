@@ -1,5 +1,5 @@
 // Plotly chart builders. Plotly itself is loaded globally from the CDN in index.html.
-import {extent} from './data.js';
+import {extent, withGaps} from './data.js';
 
 const bodyStyle = window.getComputedStyle(document.body);
 const muted = bodyStyle.getPropertyValue('--muted');
@@ -51,6 +51,9 @@ export function axisRange(values, minSpan) {
     return [min - pad, max + pad];
 }
 
+// null breaks the line (Plotly doesn't join across nulls unless told to)
+const value = (row, field) => (row.gap ? null : row[field]);
+
 // yValues: an array of arrays (one per trace)
 function draw(elementId, traces, yValues, minSpan) {
     const layout = structuredClone(LAYOUT_BASE);
@@ -67,15 +70,34 @@ export function lineChart(elementId, groups, {field, label, unit, minSpan, dash}
     const yValues = [];
 
     for (const [name, g] of groups) {
-        const y = g.rows.map(r => r[field]);
+        const rows = withGaps(g.rows);
+        const y = rows.map(r => value(r, field));
         yValues.push(y);
         traces.push({
-            x: g.rows.map(r => r.time), y, name: `${name} ${label}`,
+            x: rows.map(r => r.time), y, name: `${name} ${label}`,
             mode: 'lines', line: {color: colourFor(g.id), width: 2, dash},
             hovertemplate: `%{y:.1f}${unit}`
         });
     }
     draw(elementId, traces, yValues, minSpan);
+}
+
+// The band as one closed outline per unbroken stretch (along the highs, back along the lows),
+// separated by nulls. fill: 'toself' closes each stretch on its own, so the band breaks at gaps
+// ('tonexty' between a min and a max trace would bridge them with a big wedge).
+function bandOutline(x, lows, highs) {
+    const out = {x: [], y: []};
+    let start = 0;
+    for (let i = 0; i <= x.length; i++) {
+        if (i < x.length && highs[i] !== null) continue;
+        if (i > start) {
+            if (out.x.length) out.x.push(null), out.y.push(null);
+            out.x.push(...x.slice(start, i), ...x.slice(start, i).reverse());
+            out.y.push(...highs.slice(start, i), ...lows.slice(start, i).reverse());
+        }
+        start = i + 1;
+    }
+    return out;
 }
 
 // a shaded min-max band plus an average line per sensor
@@ -85,24 +107,20 @@ export function rangeChart(elementId, groups, {min, max, avg, label, unit, minSp
     const yValues = [];
 
     for (const [name, g] of groups) {
-        const x = g.rows.map(r => r.time);
-        const lows = g.rows.map(r => r[min]);
-        const highs = g.rows.map(r => r[max]);
+        const rows = withGaps(g.rows);
+        const x = rows.map(r => r.time);
+        const lows = rows.map(r => value(r, min));
+        const highs = rows.map(r => value(r, max));
         yValues.push(lows, highs);
 
-        // the max trace fills down to the min trace drawn just before it
         traces.push(
             {
-                x, y: lows, name: `${name} min`,
-                mode: 'lines', line: RANGE_EDGE, showlegend: false, hoverinfo: 'skip'
-            },
-            {
-                x, y: highs, name: `${name} max`,
-                mode: 'lines', line: RANGE_EDGE, fill: 'tonexty', fillcolor: RANGE_FILL_COLOUR,
+                ...bandOutline(x, lows, highs), name: `${name} range`,
+                mode: 'lines', line: RANGE_EDGE, fill: 'toself', fillcolor: RANGE_FILL_COLOUR,
                 showlegend: false, hoverinfo: 'skip'
             },
             {
-                x, y: g.rows.map(r => r[avg]), name: `${name} avg ${label}`,
+                x, y: rows.map(r => value(r, avg)), name: `${name} avg ${label}`,
                 mode: 'lines', line: {color: colourFor(g.id), width: 2},
                 hovertemplate: `%{y:.1f}${unit}`
             },

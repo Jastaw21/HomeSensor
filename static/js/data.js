@@ -61,3 +61,22 @@ export function latest(rows) {
 }
 
 export const fmt = (value, unit) => (Number.isFinite(value) ? `${value.toFixed(1)} ${unit}` : 'N/A');
+
+const GAP_FACTOR = 3;   // a gap is 3x a series' usual spacing (15 min for raw readings, 3 days for daily rows)
+
+// The rows with a {time, gap: true} row added inside every gap, which charts plot as null so the line breaks.
+// "Usual spacing" is the median time between rows, so it suits raw readings, any bucket size, and daily rows.
+export function withGaps(rows) {
+    const sorted = [...rows].sort((a, b) => a.time - b.time);
+    const steps = sorted.slice(1).map((r, i) => r.time - sorted[i].time).sort((a, b) => a - b);
+    if (!steps.length) return sorted;
+    const limit = steps[Math.floor(steps.length / 2)] * GAP_FACTOR;
+
+    const out = [sorted[0]];
+    for (let i = 1; i < sorted.length; i++) {
+        const prev = sorted[i - 1].time, next = sorted[i].time;
+        if (next - prev > limit) out.push({time: new Date((prev.getTime() + next.getTime()) / 2), gap: true});
+        out.push(sorted[i]);
+    }
+    return out;
+}
